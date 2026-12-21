@@ -431,6 +431,33 @@ async fn pick_project_version(slug: &str, mc: &str, loader: &str, kind: &str) ->
         .ok_or_else(|| err(format!("Нет версии для Minecraft {mc}")))
 }
 
+async fn find_modrinth_slug(dep: &str) -> Option<String> {
+    let want: String = dep
+        .to_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    let url = format!(
+        "https://api.modrinth.com/v2/search?query={}&limit=10",
+        urlencode(dep)
+    );
+    let v = get_json(&url).await.ok()?;
+    let hits = v.get("hits")?.as_array()?;
+    for h in hits {
+        if let Some(slug) = h.get("slug").and_then(|s| s.as_str()) {
+            let n: String = slug
+                .to_lowercase()
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .collect();
+            if n == want {
+                return Some(slug.to_string());
+            }
+        }
+    }
+    None
+}
+
 async fn install_version_files(
     instance_id: &str,
     kind: &str,
@@ -1091,6 +1118,94 @@ pub async fn api(method: String, args: Vec<Value>, app: AppHandle) -> Result<Val
             Ok(json!(ok))
         }
 
+        // ===== Диагностика и ремонт сборки =====
+        "deps:analyze" => {
+            let opts = arg(&args, 0);
+            let id = opts.get("instanceId").and_then(|v| v.as_str()).unwrap_or("");
+            if id.is_empty() {
+                return Ok(json!({ "ok": false, "error": "Инстанс не выбран" }));
+            }
+            let mc = opts.get("mcVersion").and_then(|v| v.as_str()).unwrap_or("");
+            let loader = opts.get("loader").and_then(|v| v.as_str()).unwrap_or("");
+            Ok(crate::services::jar_deps::analyze(id, mc, loader))
+        }
+        "repair:scan" => {
+            let opts = arg(&args, 0);
+            let id = opts.get("instanceId").and_then(|v| v.as_str()).unwrap_or("");
+            if id.is_empty() {
+                return Ok(json!({ "ok": false, "error": "Инстанс не выбран" }));
+            }
+            Ok(crate::services::jar_deps::scan(id))
+        }
+        "repair:run" => {
+            let opts = arg(&args, 0);
+            let id = opts
+                .get("instanceId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if id.is_empty() {
+                return Ok(json!({ "ok": false, "error": "Инстанс не выбран" }));
+            }
+            let inst = store::get(&id);
+            let mc = inst.as_ref().map(|i| i.mc_version.clone()).unwrap_or_default();
+            let ld = {
+                let l = inst.as_ref().map(|i| i.loader.clone()).unwrap_or_default();
+                if l.is_empty() || l == "vanilla" {
+                    "fabric".to_string()
+                } else {
+                    l.to_lowercase()
+                }
+            };
+            let issues = opts
+                .get("issues")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let mut done: Vec<String> = Vec::new();
+            let mut errors: Vec<String> = Vec::new();
+            for it in &issues {
+                let typ = it.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                if typ == "missing-mod" || typ == "missing-dep" {
+                    let dep = it.get("dep").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    if dep.is_empty() {
+                        errors.push("Неизвестная зависимость".into());
+                        continue;
+                    }
+                    match find_modrinth_slug(&dep).await {
+                        Some(slug) => match pick_project_version(&slug, &mc, &ld, "mod").await {
+                            Ok(version) => match install_version_files(&id, "mod", &version, &app).await {
+                                Ok(files) => done.push(format!("Установлено: {} ({})", slug, files.join(", "))),
+                                Err(e) => errors.push(format!("{}: {}", slug, e)),
+                            },
+                            Err(e) => errors.push(format!("{}: {}", slug, e)),
+                        },
+                        None => errors.push(format!(
+                            "На Modrinth нет проекта «{}» — поставь вручную",
+                            dep
+                        )),
+                    }
+                } else if typ == "wrong-loader" {
+                    errors.push(format!(
+                        "{} — поставь мод для {} или удали файл",
+                        it.get("file").and_then(|v| v.as_str()).unwrap_or("?"),
+                        ld
+                    ));
+                } else if let Some(fix) = it.get("fixFiles").and_then(|v| v.as_array()) {
+                    for f in fix {
+                        if let Some(f) = f.as_str() {
+                            if store::delete_mod_file(&id, f) {
+                                done.push(format!("Удалён: {f}"));
+                            } else {
+                                errors.push(format!("{f}: не удалось удалить"));
+                            }
+                        }
+                    }
+                }
+            }
+            Ok(json!({ "ok": true, "done": done, "errors": errors }))
+        }
+
         // ===== Ещё не перенесённые разделы (не ломаем интерфейс) =====
         "autoUpdate:check"
         | "autoUpdate:download"
@@ -1112,10 +1227,7 @@ pub async fn api(method: String, args: Vec<Value>, app: AppHandle) -> Result<Val
         | "sync:enable"
         | "sync:disable"
         | "sync:pull"
-        | "sync:announce"
-        | "deps:analyze"
-        | "repair:scan"
-        | "repair:run" => Ok(Value::Null),
+        | "sync:announce" => Ok(Value::Null),
 
         "link:tabList" => Ok(json!({ "list": [] })),
         "link:stats" | "link:statsReset" => Ok(json!({})),

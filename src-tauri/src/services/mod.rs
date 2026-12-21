@@ -10,6 +10,7 @@ pub mod fabric_install;
 pub mod forge_install;
 pub mod installer;
 pub mod instance_meta;
+pub mod jar_deps;
 pub mod java;
 pub mod launcher;
 pub mod mod_deps;
