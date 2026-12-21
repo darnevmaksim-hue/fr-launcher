@@ -2,7 +2,11 @@ const $ = (sel, ctx) => (ctx || document).querySelector(sel);
 const $$ = (sel, ctx) => (ctx || document).querySelectorAll(sel);
 
 const state = {
-  settings: { java: '', ram: 4096, mcDir: '' },
+  settings: {
+    java: '', ram: 4096, mcDir: '', startPage: 'home', reduceMotion: false,
+    launchBehavior: 'keep', confirmLaunch: false, autoOpenLog: false, rememberInstance: true,
+    autoCheckUpdates: true, lightMode: false,
+  },
   mcVersions: [],
   instances: [],
   selectedInstance: null,
@@ -57,11 +61,16 @@ function switchPageTo(nextEl) {
 // кадр перехода блокируется синхронным построением DOM и переход «залипает».
 function refreshPageSoon(page) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (page === 'account') renderAccount();
+    if (page === 'profile') renderAccount();
     if (page === 'mods') renderInstances();
     if (page === 'link') renderLaunchers();
   }));
 }
+
+function setRailActive(jump) {
+  $$('.sb-nav .sb-item').forEach((b) => b.classList.toggle('active', b.dataset.jump === jump));
+}
+const RAIL_FOR_PAGE = { home: 'home', mods: 'mods', settings: 'settings', profile: 'profile', about: 'about' };
 
 $$('.nav-item').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -69,13 +78,25 @@ $$('.nav-item').forEach((btn) => {
     btn.classList.add('active');
     switchPageTo($('#page-' + btn.dataset.page));
     refreshPageSoon(btn.dataset.page);
+    setRailActive(RAIL_FOR_PAGE[btn.dataset.page] || '');
+  });
+});
+
+// Каждый пункт рейла открывает собственную страницу.
+$$('.sb-nav .sb-item').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const jump = btn.dataset.jump;
+    gotoPage(jump);
   });
 });
 
 // ===== App info =====
 (async () => {
   const info = await window.API.appInfo();
-  $('#app-ver').textContent = info.version;
+  const v = info.version;
+  $('#app-ver').textContent = v;
+  const av = $('#about-ver');
+  if (av) av.textContent = v;
 })();
 
 // ===== Автообновление =====
@@ -116,9 +137,13 @@ function showUpdateModal(upd) {
 }
 
 async function checkForUpdates(silent) {
-  const upd = await window.API.updateCheck();
-  if (!upd) { if (!silent) flash('Обновлений нет — у тебя актуальная версия'); return; }
-  showUpdateModal(upd);
+  try {
+    const upd = await window.API.updateCheck();
+    if (!upd) { if (!silent) flash('Обновлений нет — у тебя актуальная версия'); return; }
+    showUpdateModal(upd);
+  } catch (e) {
+    if (!silent) flash('Не удалось проверить обновления: ' + (e && e.message ? e.message : e));
+  }
 }
 
 updateBtn.addEventListener('click', async () => {
@@ -155,26 +180,41 @@ $('#update-later').addEventListener('click', async () => {
 });
 $('#update-close').addEventListener('click', () => updateOverlay.classList.add('hidden'));
 
-// проверяем обновление при старте (незаметно)
-setTimeout(() => { checkForUpdates(true); }, 3500);
+// Проверяем обновление при старте, если это включено в настройках.
+setTimeout(() => { if (state.settings.autoCheckUpdates !== false) checkForUpdates(true); }, 3500);
 
 // ===== Quick launch (home) =====
+// Стабильный цвет иконки сборки — как в референсе, у каждой сборки свой оттенок
+function hashHue(s) {
+  let h = 0;
+  const t = String(s || 'x');
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
+  return h % 360;
+}
+function instGrad(name) {
+  const h = hashHue(name);
+  return `linear-gradient(150deg, hsl(${h} 58% 60%), hsl(${(h + 26) % 360} 56% 40%))`;
+}
+
 function renderQuickGrid() {
   const grid = $('#quick-grid');
   if (!grid) return;
+  const cnt = $('#lib-count');
+  if (cnt) cnt.textContent = String(state.instances.length);
   if (!state.instances.length) {
-    grid.innerHTML = `<div class="quick-card" data-new="1"><div class="quick-ico">+</div><div class="quick-body"><div class="quick-name">Создать модпак</div><div class="quick-meta">Начни свою первую сборку</div></div><span class="quick-go">→</span></div>`;
+    grid.innerHTML = `<div class="quick-card" data-new="1"><div class="quick-ico">+</div><div class="quick-body"><div class="quick-name">Создать модпак</div><div class="quick-meta">Начни свою первую сборку</div></div><span class="quick-go">▶</span></div>`;
     return;
   }
   grid.innerHTML = state.instances
     .slice(0, 6)
-    .map(
-      (i) => `<div class="quick-card" data-inst="${i.id}">
-        <div class="quick-ico">${(i.name[0] || '▤').toUpperCase()}</div>
+    .map((i, idx) => {
+      const ico = iconFor(i.id);
+      return `<div class="quick-card" data-inst="${i.id}">
+        <div class="quick-ico">${ico ? `<img src="${ico}" alt="">` : cubeIcon(i.name, idx)}</div>
         <div class="quick-body"><div class="quick-name">${i.name}</div><div class="quick-meta">${i.loader} • ${i.mcVersion}</div></div>
         <span class="quick-go">▶</span>
-      </div>`
-    )
+      </div>`;
+    })
     .join('');
 }
 function wireQuickGrid() {
@@ -193,14 +233,24 @@ function wireQuickGrid() {
         $('#btn-new-instance').click();
       }
     });
+    if (c.dataset.inst) {
+      c.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        clearIconFor(c.dataset.inst);
+      });
+    }
   });
 }
 
 // Метка: переход на страницу через навигацию
 function gotoPage(page) {
   const btn = document.querySelector(`.nav-item[data-page="${page}"]`);
-  if (btn) btn.click();
-  else switchPageTo($('#page-' + page));
+  if (btn) { btn.click(); return; }
+  // Страницы без таба в верхней полосе (аккаунт открывается из левого рейла)
+  $$('.nav-item').forEach((b) => b.classList.remove('active'));
+  switchPageTo($('#page-' + page));
+  refreshPageSoon(page);
+  setRailActive(RAIL_FOR_PAGE[page] || '');
 }
 
 // Банер рекламы сайта
@@ -211,7 +261,7 @@ const SITE_URL = 'https://darnevmaksim-hue.github.io/ballisticys-site/#downloads
 })();
 
 // Топбар-аватар ведёт на страницу аккаунта
-$('#acct-avatar').addEventListener('click', () => gotoPage('account'));
+$('#acct-avatar').addEventListener('click', () => gotoPage('profile'));
 
 // ===== Telemetry =====
 let playtime = {};
@@ -223,13 +273,17 @@ function fmtPlaytime(seconds) {
   return h + ' ч' + (m ? ' ' + m + ' мин' : '');
 }
 function renderTelemetry() {
+  const box = $('#telemetry-home');
+  if (!box) return;
   const stat = state.instances.length;
+  const mods = state.instances.reduce((a, i) => a + (i.modsCount || 0), 0);
   let totalSec = 0, sessions = 0;
   Object.values(playtime).forEach((v) => { totalSec += (v.seconds || 0); sessions += (v.sessions || 0); });
   const data = [
     { title: 'Инстансов активно', val: String(stat), bar: Math.min(stat * 40, 100) },
     { title: 'Время в игре', val: fmtPlaytime(totalSec), bar: totalSec ? Math.min(totalSec / 3600 * 6, 100) : 2 },
     { title: 'Сессий сыграно', val: String(sessions), bar: sessions ? Math.min(sessions * 6, 100) : 2 },
+    { title: 'Модов в сборках', val: String(mods), bar: mods ? Math.min(mods / 4, 100) : 2 },
   ];
   $('#telemetry-home').innerHTML = data
     .map((d) => `<div class="tele-card"><div class="t-title">${d.title}</div><div class="t-val">${d.val}</div><div class="t-bar"><span style="width:${d.bar}%"></span></div></div>`)
@@ -237,11 +291,77 @@ function renderTelemetry() {
 }
 
 // ===== Settings =====
+function applyMotionSetting() {
+  const enabled = !!state.settings.reduceMotion;
+  document.body.dataset.motion = enabled ? 'reduced' : 'full';
+  syncSettingsSwitch('set-reduced-motion', enabled);
+}
+
+function syncSettingsSwitch(id, enabled) {
+  const toggle = $('#' + id);
+  if (!toggle) return;
+  toggle.classList.toggle('on', !!enabled);
+  toggle.setAttribute('aria-checked', enabled ? 'true' : 'false');
+}
+
+function persistSettings() {
+  localStorage.setItem('fr_settings', JSON.stringify(state.settings));
+}
+
+function applyPerformanceSetting() {
+  const enabled = !!state.settings.lightMode;
+  document.body.dataset.performance = enabled ? 'light' : 'full';
+  syncSettingsSwitch('set-light-mode', enabled);
+}
+
+function bindSettingsSwitch(id, key, onChange) {
+  const toggle = $('#' + id);
+  if (!toggle) return;
+  toggle.addEventListener('click', () => {
+    state.settings[key] = !state.settings[key];
+    syncSettingsSwitch(id, state.settings[key]);
+    persistSettings();
+    if (onChange) onChange();
+  });
+}
+
+let activeSettingsCategory = 'all';
+
+function filterSettings() {
+  const input = $('#settings-search');
+  if (!input) return;
+  const query = input.value.trim().toLocaleLowerCase();
+  const cards = Array.from(document.querySelectorAll('[data-settings-card]'));
+  let visible = 0;
+  cards.forEach((card) => {
+    const matchesCategory = activeSettingsCategory === 'all' || card.dataset.settingsCategory === activeSettingsCategory;
+    const matchesSearch = !query || card.textContent.toLocaleLowerCase().includes(query);
+    const show = matchesCategory && matchesSearch;
+    card.hidden = !show;
+    if (show) visible++;
+  });
+  const empty = $('#settings-empty');
+  if (empty) empty.hidden = visible > 0;
+  const count = $('#settings-filter-count');
+  if (count) count.textContent = query || activeSettingsCategory !== 'all' ? `Найдено: ${visible}` : `${cards.length} разделов`;
+}
+
 function loadSettings() {
   try { state.settings = { ...state.settings, ...JSON.parse(localStorage.getItem('fr_settings')) }; } catch (e) {}
+  if (!['home', 'link', 'mods'].includes(state.settings.startPage)) state.settings.startPage = 'home';
+  if (!['keep', 'minimize', 'close'].includes(state.settings.launchBehavior)) state.settings.launchBehavior = 'keep';
   $('#set-java').value = state.settings.java || '';
   $('#set-ram').value = state.settings.ram || 4096;
   $('#set-mc-dir').value = state.settings.mcDir || '';
+  $('#set-start-page').value = state.settings.startPage;
+  $('#set-launch-behavior').value = state.settings.launchBehavior;
+  syncRamPresets();
+  applyMotionSetting();
+  applyPerformanceSetting();
+  syncSettingsSwitch('set-confirm-launch', state.settings.confirmLaunch);
+  syncSettingsSwitch('set-open-log', state.settings.autoOpenLog);
+  syncSettingsSwitch('set-remember-instance', state.settings.rememberInstance);
+  syncSettingsSwitch('set-auto-updates', state.settings.autoCheckUpdates !== false);
 }
 loadSettings();
 
@@ -249,9 +369,82 @@ $('#btn-save-settings').addEventListener('click', async () => {
   state.settings.java = $('#set-java').value.trim();
   state.settings.ram = parseInt($('#set-ram').value, 10) || 4096;
   state.settings.mcDir = $('#set-mc-dir').value.trim();
-  localStorage.setItem('fr_settings', JSON.stringify(state.settings));
+  state.settings.startPage = ['home', 'link', 'mods'].includes($('#set-start-page').value) ? $('#set-start-page').value : 'home';
+  state.settings.launchBehavior = ['keep', 'minimize', 'close'].includes($('#set-launch-behavior').value) ? $('#set-launch-behavior').value : 'keep';
+  persistSettings();
   state.javaPath = state.settings.java;
   flash('Настройки сохранены. Java: ' + (state.javaPath || 'авто'));
+});
+
+bindSettingsSwitch('set-reduced-motion', 'reduceMotion', applyMotionSetting);
+bindSettingsSwitch('set-light-mode', 'lightMode', applyPerformanceSetting);
+bindSettingsSwitch('set-confirm-launch', 'confirmLaunch');
+bindSettingsSwitch('set-open-log', 'autoOpenLog');
+bindSettingsSwitch('set-remember-instance', 'rememberInstance', () => {
+  if (state.settings.rememberInstance && state.selectedInstance) localStorage.setItem('fr_last_instance', state.selectedInstance);
+  else localStorage.removeItem('fr_last_instance');
+});
+bindSettingsSwitch('set-auto-updates', 'autoCheckUpdates');
+
+$('#set-launch-behavior').addEventListener('change', () => {
+  state.settings.launchBehavior = $('#set-launch-behavior').value;
+  persistSettings();
+});
+
+function syncRamPresets() {
+  const ram = Number($('#set-ram') && $('#set-ram').value) || Number(state.settings.ram) || 4096;
+  $$('[data-ram]').forEach((button) => {
+    const active = Number(button.dataset.ram) === ram;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
+$$('[data-ram]').forEach((button) => button.addEventListener('click', () => {
+  $('#set-ram').value = button.dataset.ram;
+  syncRamPresets();
+}));
+$('#set-ram').addEventListener('input', syncRamPresets);
+
+$('#settings-search').addEventListener('input', filterSettings);
+$$('[data-settings-filter]').forEach((button) => button.addEventListener('click', () => {
+  activeSettingsCategory = button.dataset.settingsFilter || 'all';
+  $$('[data-settings-filter]').forEach((tab) => {
+    const active = tab === button;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  filterSettings();
+}));
+
+$('#btn-settings-check-updates').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = 'Проверяю...';
+  await checkForUpdates(false);
+  button.disabled = false;
+  button.textContent = 'Проверить обновления';
+});
+
+$('#btn-settings-check-network').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const status = $('#settings-network-status');
+  const targets = [
+    ['Minecraft', 'libraries.minecraft.net'],
+    ['Fabric', 'maven.fabricmc.net'],
+    ['NeoForge', 'maven.neoforged.net'],
+  ];
+  button.disabled = true;
+  button.textContent = 'Проверяю...';
+  status.textContent = 'Проверяю доступ к серверам загрузки...';
+  try {
+    const results = await Promise.all(targets.map(async ([label, host]) => ({ label, ok: await window.API.netCheck(host, 443) })));
+    status.textContent = results.map((result) => `${result.label}: ${result.ok ? 'доступен' : 'нет соединения'}`).join(' · ');
+  } catch (e) {
+    status.textContent = 'Не удалось выполнить проверку сети: ' + (e && e.message ? e.message : e);
+  }
+  button.disabled = false;
+  button.textContent = 'Проверить сеть';
 });
 
 $('#btn-java-browse').addEventListener('click', async () => {
@@ -270,15 +463,218 @@ function esc(s) {
 
 function flash(msg) {
   const el = $('#conn-status');
+  const txt = $('#conn-text');
+  if (txt) {
+    txt.textContent = msg;
+    setTimeout(() => { txt.textContent = 'System Ready'; }, 2500);
+    return;
+  }
+  if (!el) return;
   el.innerHTML = `<span class="dot"></span>${msg}`;
-  setTimeout(() => (el.innerHTML = '<span class="dot"></span>SYSTEM READY'), 2500);
+  setTimeout(() => (el.innerHTML = '<span class="dot"></span>System Ready'), 2500);
 }
+
+// ===== Пользовательские иконки сборок и лаунчеров =====
+// Иконки сборок живут в localStorage (fr_icons_v1) как сжатые data URL:
+// Rust-часть не меняется, иконки переживают перезапуск и не раздувают профиль.
+const ICONS_KEY = 'fr_icons_v1';
+let icons = {};
+try { icons = JSON.parse(localStorage.getItem(ICONS_KEY) || '{}') || {}; } catch (e) { icons = {}; }
+function saveIcons() { try { localStorage.setItem(ICONS_KEY, JSON.stringify(icons)); } catch (e) {} }
+function iconFor(id) { return (id && icons[id]) || ''; }
+function iconInitial(name) {
+  const s = String(name || '').trim();
+  return (s[0] || '▤').toUpperCase();
+}
+
+// 3D-изометрический кубик (как в референсе): грань/бок/тень + буква сборки.
+const CUBE_PAL = [
+  { top: '#8FCF6A', left: '#63A94A', right: '#486F35' }, // трава
+  { top: '#A98BF0', left: '#7C55DB', right: '#5C36B0' }, // фиолетовый
+  { top: '#7FD3E8', left: '#4FA8C4', right: '#3A8098' }, // голубой
+  { top: '#F0A98B', left: '#DB7C55', right: '#B15C39' }, // оранжевый
+];
+function cubeIcon(name, idx) {
+  const p = CUBE_PAL[((idx == null ? hashHue(name) : idx) % CUBE_PAL.length + CUBE_PAL.length) % CUBE_PAL.length];
+  const ch = iconInitial(name);
+  return '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+    '<polygon points="16,4 28,10.6 16,17.2 4,10.6" fill="' + p.top + '"/>' +
+    '<polygon points="4,10.6 16,17.2 16,29.4 4,22.8" fill="' + p.left + '"/>' +
+    '<polygon points="28,10.6 16,17.2 16,29.4 28,22.8" fill="' + p.right + '"/>' +
+    '<text x="16" y="22" text-anchor="middle" font-family="Inter Tight,Inter,system-ui,sans-serif" ' +
+    'font-size="11.5" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.35)" stroke-width="1.6" ' +
+    'style="paint-order:stroke" dominant-baseline="middle">' + ch + '</text></svg>';
+}
+
+// Квадратный кроп + даунскейл до 160×160 (WebP, фолбэк — PNG)
+function downscaleIcon(file, size) {
+  size = size || 160;
+  return new Promise((resolve) => {
+    if (!file || !/^image\//.test(file.type || '')) return resolve('');
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      let out = '';
+      try {
+        const c = document.createElement('canvas');
+        c.width = size; c.height = size;
+        const ctx = c.getContext('2d');
+        const s = Math.min(img.width, img.height) || 1;
+        const sx = (img.width - s) / 2, sy = (img.height - s) / 2;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, sx, sy, s, s, 0, 0, size, size);
+        try { out = c.toDataURL('image/webp', 0.9); } catch (e) {}
+        if (!out || out.indexOf('data:image/webp') !== 0) out = c.toDataURL('image/png');
+      } catch (e) { out = ''; }
+      URL.revokeObjectURL(url);
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(''); };
+    img.src = url;
+  });
+}
+
+let iconTarget = null; // { kind:'instance', id } | { kind:'launcher', idx }
+function armIcon(target) {
+  if (!target) return;
+  iconTarget = target;
+  const inp = $('#icon-file');
+  if (inp) { inp.value = ''; inp.click(); }
+}
+function applyPickedIcon(data) {
+  const t = iconTarget;
+  iconTarget = null;
+  if (!t || !data) return;
+  if (t.kind === 'launcher') {
+    const l = launchers[t.idx];
+    if (!l) return;
+    l.icon = data;
+    saveLaunchers();
+    renderLaunchers();
+    flash('Иконка лаунчера обновлена');
+  } else {
+    icons[t.id] = data;
+    saveIcons();
+    renderInstances();
+    renderPlay();
+    flash('Иконка сборки обновлена');
+  }
+}
+function clearIconFor(id) {
+  if (!id || !icons[id]) return;
+  delete icons[id];
+  saveIcons();
+  renderInstances();
+  renderPlay();
+  flash('Иконка сборки сброшена');
+}
+
+// Перетаскивание картинки прямо на иконку
+function wireIconDrop(el, targetFn) {
+  if (!el) return;
+  const on = (e) => { e.preventDefault(); e.stopPropagation(); };
+  el.addEventListener('dragenter', (e) => { on(e); el.classList.add('drop-hint'); });
+  el.addEventListener('dragover', (e) => { on(e); });
+  el.addEventListener('dragleave', (e) => { e.stopPropagation(); el.classList.remove('drop-hint'); });
+  el.addEventListener('drop', async (e) => {
+    on(e);
+    el.classList.remove('drop-hint');
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!file) return;
+    const data = await downscaleIcon(file);
+    if (!data) { flash('Не удалось прочитать картинку'); return; }
+    iconTarget = (typeof targetFn === 'function' ? targetFn() : targetFn) || null;
+    applyPickedIcon(data);
+  });
+}
+
+const iconFileInput = $('#icon-file');
+if (iconFileInput) {
+  iconFileInput.addEventListener('change', async () => {
+    const file = iconFileInput.files && iconFileInput.files[0];
+    if (!file || !iconTarget) { iconTarget = null; return; }
+    const data = await downscaleIcon(file);
+    if (!data) { iconTarget = null; flash('Не удалось прочитать картинку'); return; }
+    applyPickedIcon(data);
+  });
+}
+
+// Иконка активной сборки на главной
+const deckIconBtn = $('#deck-icon');
+if (deckIconBtn) {
+  deckIconBtn.addEventListener('click', () => {
+    if (state.selectedInstance) armIcon({ kind: 'instance', id: state.selectedInstance });
+  });
+  deckIconBtn.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (state.selectedInstance) clearIconFor(state.selectedInstance);
+  });
+  wireIconDrop(deckIconBtn, () => (state.selectedInstance ? { kind: 'instance', id: state.selectedInstance } : null));
+}
+
+// Журнал запуска: сворачиваемый блок под карточкой сборки
+const logToggle = $('#log-toggle');
+function setGameLogOpen(open) {
+  const logEl = $('#game-log');
+  const stateEl = logToggle && logToggle.querySelector('.lt-state');
+  if (logEl) logEl.classList.toggle('open', !!open);
+  if (logToggle) {
+    logToggle.classList.toggle('open', !!open);
+    logToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if (stateEl) stateEl.textContent = open ? 'закрыть' : 'открыть';
+}
+if (logToggle) {
+  logToggle.addEventListener('click', () => {
+    setGameLogOpen(!$('#game-log').classList.contains('open'));
+  });
+}
+
+// Кнопки управления окном (frameless): свернуть / развернуть / закрыть
+(function () {
+  const t = window.__TAURI__;
+  if (!t || !t.window) return;
+  let win = null;
+  try { win = t.window.getCurrentWindow(); } catch (e) { win = null; }
+  if (!win) return;
+  const bind = (id, fn) => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', async (e) => { e.stopPropagation(); try { await fn(); } catch (err) {} });
+  };
+  bind('win-min', () => win.minimize());
+  bind('win-max', async () => {
+    const max = await win.isMaximized();
+    if (max) await win.unmaximize(); else await win.maximize();
+  });
+  bind('win-close', () => win.close());
+})();
 
 // ===== Account (offline ник + Microsoft) =====
 const ACCT_KEY = 'fr_account';
 let account = { username: '', mode: 'offline' };
 let msDevice = null;
 let msPollTimer = null;
+const PROFILE_APPEARANCE_KEY = 'fr_profile_appearance';
+const DEFAULT_PROFILE_ACCENT = '#7c43f9';
+let profileAppearance = { avatar: '', accent: '' };
+try {
+  profileAppearance = { ...profileAppearance, ...JSON.parse(localStorage.getItem(PROFILE_APPEARANCE_KEY) || '{}') };
+  if (!/^data:image\/(png|jpeg|webp);base64,/i.test(profileAppearance.avatar || '')) profileAppearance.avatar = '';
+  if (!/^#[0-9a-f]{6}$/i.test(profileAppearance.accent || '')) profileAppearance.accent = '';
+} catch (e) {}
+
+function saveProfileAppearance() {
+  try { localStorage.setItem(PROFILE_APPEARANCE_KEY, JSON.stringify(profileAppearance)); } catch (e) {}
+}
+
+function applyProfileAccent() {
+  const accent = /^#[0-9a-f]{6}$/i.test(profileAppearance.accent || '') ? profileAppearance.accent : DEFAULT_PROFILE_ACCENT;
+  document.body.style.setProperty('--profile-accent', accent);
+  const picker = $('#profile-accent');
+  if (picker) picker.value = accent;
+}
+applyProfileAccent();
 
 function headFromSkin(skinB64, sizePx) {
   // Кроп лица из скина (64x32): область (8,8)-(16,16)*, фрейм 8x8
@@ -302,17 +698,16 @@ function headFromSkin(skinB64, sizePx) {
 
 async function applyAvatar(acct) {
   const face = await headFromSkin(acct.skinB64, 64);
-  const bigAv = $('#acct-big-avatar');
-  if (face && (acct.mode === 'msa')) {
-    if (bigAv) { bigAv.textContent = ''; bigAv.style.backgroundImage = 'url(' + face + ')'; bigAv.style.backgroundSize = 'cover'; }
-    const top = $('#acct-avatar');
-    if (top) { top.textContent = ''; top.style.backgroundImage = 'url(' + face + ')'; top.style.backgroundSize = 'cover'; }
-  } else {
-    const letter = acct.username ? acct.username[0].toUpperCase() : '?';
-    if (bigAv) { bigAv.textContent = letter; bigAv.style.backgroundImage = ''; }
-    const top = $('#acct-avatar');
-    if (top) { top.textContent = letter; top.style.backgroundImage = ''; }
-  }
+  const image = profileAppearance.avatar || (face && acct.mode === 'msa' ? face : '');
+  const letter = acct.username ? acct.username[0].toUpperCase() : '?';
+  ['#acct-big-avatar', '#acct-avatar', '#profile-avatar-preview'].forEach((sel) => {
+    const el = $(sel);
+    if (!el) return;
+    el.textContent = image ? '' : letter;
+    el.style.backgroundImage = image ? 'url("' + image + '")' : '';
+    el.style.backgroundSize = image ? 'cover' : '';
+    el.style.backgroundPosition = image ? 'center' : '';
+  });
 }
 
 async function loadAccount() {
@@ -381,6 +776,51 @@ function renderAccount() {
   }
   applyAvatar(account);
 }
+
+$('#btn-profile-avatar').addEventListener('click', () => $('#profile-avatar-file').click());
+$('#btn-profile-avatar-reset').addEventListener('click', () => {
+  profileAppearance.avatar = '';
+  saveProfileAppearance();
+  renderAccount();
+  flash('Аватар сброшен');
+});
+$('#profile-avatar-file').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!file.type || !file.type.startsWith('image/')) { flash('Выбери файл изображения'); return; }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const side = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = side; canvas.height = side;
+      const scale = Math.max(side / img.naturalWidth, side / img.naturalHeight);
+      const width = img.naturalWidth * scale;
+      const height = img.naturalHeight * scale;
+      canvas.getContext('2d').drawImage(img, (side - width) / 2, (side - height) / 2, width, height);
+      profileAppearance.avatar = canvas.toDataURL('image/webp', .88);
+      saveProfileAppearance();
+      renderAccount();
+      flash('Аватар профиля обновлён');
+    } catch (err) { flash('Не удалось сохранить это изображение'); }
+    URL.revokeObjectURL(url);
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); flash('Не удалось открыть это изображение'); };
+  img.src = url;
+});
+$('#profile-accent').addEventListener('input', (e) => {
+  profileAppearance.accent = e.target.value;
+  applyProfileAccent();
+  saveProfileAppearance();
+});
+$('#btn-profile-accent-reset').addEventListener('click', () => {
+  profileAppearance.accent = '';
+  applyProfileAccent();
+  saveProfileAppearance();
+  flash('Цвет профиля сброшен');
+});
 
 // Аккаунт: офлайн-ник
 $('#btn-acct-offline').addEventListener('click', () => {
@@ -508,6 +948,20 @@ async function initJava() {
   }
 }
 
+async function applyPostLaunchWindowBehavior() {
+  const behavior = state.settings.launchBehavior;
+  if (behavior !== 'minimize' && behavior !== 'close') return;
+  const tauriWindow = window.__TAURI__ && window.__TAURI__.window;
+  if (!tauriWindow || typeof tauriWindow.getCurrentWindow !== 'function') return;
+  try {
+    const current = tauriWindow.getCurrentWindow();
+    if (behavior === 'minimize' && current.minimize) await current.minimize();
+    if (behavior === 'close' && current.close) await current.close();
+  } catch (e) {
+    flash('Игра запущена, но окно лаунчера не удалось скрыть');
+  }
+}
+
 // ===== MC Versions =====
 async function initMcVersions() {
   const v = await window.API.mcVersions();
@@ -521,26 +975,31 @@ async function renderInstances() {
   state.instances = await window.API.instancesList();
   // если модпак не выбран или удалён — берём первый
   if (!state.selectedInstance || !state.instances.find((x) => x.id === state.selectedInstance)) {
-    state.selectedInstance = state.instances.length ? state.instances[0].id : null;
+    const savedId = state.settings.rememberInstance ? localStorage.getItem('fr_last_instance') : '';
+    const saved = savedId && state.instances.find((x) => x.id === savedId);
+    state.selectedInstance = saved ? saved.id : (state.instances.length ? state.instances[0].id : null);
   }
+  if (state.settings.rememberInstance && state.selectedInstance) localStorage.setItem('fr_last_instance', state.selectedInstance);
   const grid = $('#instance-grid');
   if (!state.instances.length) {
     grid.innerHTML = `<div class="mod-card"><p class="mc-desc">Инстансов пока нет. Создай первый.</p></div>`;
   } else {
     grid.innerHTML = state.instances
-      .map(
-        (i) => `<div class="instance-card${i.id === state.selectedInstance ? ' selected' : ''}" data-id="${i.id}">
+      .map((i) => {
+        const ico = iconFor(i.id);
+        return `<div class="instance-card${i.id === state.selectedInstance ? ' selected' : ''}" data-id="${i.id}">
           <button class="ic-del" data-del="${i.id}">✕</button>
+          <button class="ic-ico" data-ico="${i.id}" type="button" title="Иконка: клик — выбрать, правый клик — сбросить">${ico ? `<img src="${ico}" alt="">` : iconInitial(i.name)}</button>
           <div class="ic-name">${i.name}</div>
           <div class="ic-meta">${i.loader} • ${i.mcVersion} • модов: ${i.modsCount || 0}</div>
           <div class="ic-meta dim">в игре: ${fmtPlaytime((playtime[i.id]||{}).seconds||0)}</div>
-        </div>`
-      )
+        </div>`;
+      })
       .join('');
   }
   // select handler
   $$('.instance-card').forEach((c) => c.addEventListener('click', (e) => {
-    if (e.target.classList.contains('ic-del')) return;
+    if (e.target.closest('.ic-del') || e.target.closest('.ic-ico')) return;
     state.selectedInstance = c.dataset.id;
     renderInstances();
     renderPlay();
@@ -549,6 +1008,20 @@ async function renderInstances() {
     modsState.page = 1;
     loadMods();
   }));
+  // иконки сборок
+  $$('.ic-ico').forEach((b) => {
+    const id = b.dataset.ico;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      armIcon({ kind: 'instance', id });
+    });
+    b.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      clearIconFor(id);
+    });
+    wireIconDrop(b, () => ({ kind: 'instance', id }));
+  });
   $$('.ic-del').forEach((b) => b.addEventListener('click', async (e) => {
     e.stopPropagation();
     await window.API.instanceDelete(b.dataset.del);
@@ -576,25 +1049,12 @@ $('#btn-new-instance').addEventListener('click', async () => {
   renderTelemetry();
 });
 
-$('#btn-new-modpack').addEventListener('click', async () => {
-  const data = await showCreateModpack();
-  if (!data) return;
-  const inst = await window.API.instanceCreate({ name: data.name, mcVersion: data.mcVersion, loader: data.loader, ram: state.settings.ram, javaPath: state.javaPath });
-  state.selectedInstance = inst.id;
-  await renderInstances();
-  await refreshInstalledMods();
-  renderTelemetry();
-  loadMods();
-  flash('Модпак создан: ' + data.name);
-});
-
 // Модалка создания модпака (как в TLauncher): имя + версия + загрузчик
 async function showCreateModpack() {
   if (!state.mcVersions.length) state.mcVersions = await window.API.mcVersions();
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
-    wrap.style.cssText =
-      'position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);backdrop-filter:blur(5px);font-family:var(--font-mono)';
+    wrap.className = 'mod-overlay create-pack-overlay';
     const loaders = ['Vanilla', 'Fabric', 'Forge', 'NeoForge'];
     const all = state.mcVersions || [];
     const oldTypes = new Set(['old_release', 'old_alpha', 'old_beta']);
@@ -607,25 +1067,18 @@ async function showCreateModpack() {
       .map((v) => `<option value="${v.id}">${v.id}${v.type === 'snapshot' ? ' (снапшот)' : oldTypes.has(v.type) ? ' (старая)' : ''}</option>`)
       .join('');
     wrap.innerHTML = `
-      <div style="background:var(--panel);border:1px solid var(--line2);border-radius:var(--radius-lg);padding:1.8rem;width:min(440px,94%);box-shadow:0 30px 70px rgba(0,0,0,.6)">
-        <div style="color:var(--text);font-size:1.2rem;font-weight:700;margin-bottom:1.2rem">Создать модпак</div>
-
-        <div style="color:var(--dim);font-size:0.75rem;margin-bottom:0.35rem">Название модпака</div>
-        <input id="mp-name" value="My Modpack" placeholder="например: TechnoPack" style="width:100%;background:var(--glass);border:1px solid var(--stroke);border-radius:8px;color:var(--text);padding:0.7rem;font-family:var(--font-mono);margin-bottom:1rem;font-size:0.9rem">
-
-        <div style="color:var(--dim);font-size:0.75rem;margin-bottom:0.35rem">Версия Minecraft</div>
-        <select id="mp-version" style="width:100%;background-color:var(--panel3);border:1px solid var(--stroke);border-radius:8px;color:var(--text);padding:0.7rem;font-family:var(--font-mono);margin-bottom:1rem;font-size:0.9rem;color-scheme:dark">
-          ${opts}
-        </select>
-
-        <div style="color:var(--dim);font-size:0.75rem;margin-bottom:0.4rem">Ядро (загрузчик)</div>
-        <div id="mp-loaders" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.4rem"></div>
-
-        <div style="display:flex;gap:0.5rem;justify-content:flex-end">
-          <button data-v="cancel" style="padding:0.6rem 1.1rem;background:transparent;border:1px solid var(--stroke);color:var(--dim);border-radius:9px;cursor:pointer;font-family:var(--font-mono)">Отмена</button>
-          <button data-v="ok" style="padding:0.65rem 1.4rem;background:linear-gradient(135deg,var(--accent),var(--cyan));color:#fff;border:none;border-radius:9px;cursor:pointer;font-family:var(--font-mono);font-weight:700">Создать</button>
+      <section class="mod-overlay-card create-pack-dialog" role="dialog" aria-modal="true" aria-labelledby="create-pack-title">
+        <header class="dialog-head">
+          <div><span class="dialog-kicker">Новая сборка</span><h2 id="create-pack-title">Создать модпак</h2><p>Задай имя, версию Minecraft и загрузчик.</p></div>
+          <button class="dialog-close" data-v="cancel" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </header>
+        <div class="dialog-fields">
+          <div class="field"><label for="mp-name">Название сборки</label><input id="mp-name" value="Мой модпак" placeholder="Например, техническая сборка" maxlength="48" /></div>
+          <div class="field"><label for="mp-version">Версия Minecraft</label><select id="mp-version">${opts}</select></div>
+          <div class="field"><span class="field-label">Загрузчик</span><div id="mp-loaders" class="loader-options" role="group" aria-label="Выбор загрузчика"></div></div>
         </div>
-      </div>`;
+        <footer class="dialog-actions"><button class="btn-ghost" data-v="cancel" type="button">Отмена</button><button class="btn-primary" data-v="ok" type="button">Создать сборку</button></footer>
+      </section>`;
     document.body.appendChild(wrap);
 
     // загрузчики
@@ -635,20 +1088,17 @@ async function showCreateModpack() {
       const key = name === 'Vanilla' ? 'vanilla' : name;
       const b = document.createElement('button');
       b.textContent = name;
+      b.type = 'button';
       b.dataset.l = key;
-      b.style.cssText =
-        `padding:0.5rem 1rem;border:1px solid var(--stroke);border-radius:9px;background:transparent;color:var(--dim);cursor:pointer;font-family:var(--font-mono);font-size:0.85rem;` +
-        (key === chosenLoader ? `border-color:var(--accent);color:#fff;background:var(--acsoft);` : ``);
+      b.className = 'loader-option' + (key === chosenLoader ? ' active' : '');
+      b.setAttribute('aria-pressed', key === chosenLoader ? 'true' : 'false');
       b.addEventListener('click', () => {
         chosenLoader = key;
         [...lrow.children].forEach((x) => {
-          x.style.borderColor = 'var(--stroke)';
-          x.style.color = 'var(--dim)';
-          x.style.background = 'transparent';
+          const active = x === b;
+          x.classList.toggle('active', active);
+          x.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
-        b.style.borderColor = 'var(--accent)';
-        b.style.color = '#fff';
-        b.style.background = 'var(--acsoft)';
       });
       lrow.appendChild(b);
     });
@@ -658,15 +1108,17 @@ async function showCreateModpack() {
     nameInput.select();
     const close = (v) => { wrap.remove(); resolve(v); };
     wrap.addEventListener('click', (e) => {
+      if (e.target === wrap) { close(null); return; }
       const btn = e.target.closest('[data-v]');
       if (!btn) return;
       if (btn.dataset.v === 'ok') {
         const name = nameInput.value.trim();
         const ver = wrap.querySelector('#mp-version').value;
-        if (name) { wrap.remove(); resolve({ name, mcVersion: ver, loader: chosenLoader }); }
-        else nameInput.style.borderColor = 'var(--red)';
+        if (name) close({ name, mcVersion: ver, loader: chosenLoader });
+        else { nameInput.classList.add('is-invalid'); nameInput.setAttribute('aria-invalid', 'true'); nameInput.focus(); }
       } else close(null);
     });
+    nameInput.addEventListener('input', () => { nameInput.classList.remove('is-invalid'); nameInput.removeAttribute('aria-invalid'); });
     wrap.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') wrap.querySelector('[data-v="ok"]').click();
       if (e.key === 'Escape') close(null);
@@ -683,42 +1135,71 @@ function syncLoadedInstance() {
   state.selectedMc = i.mcVersion;
 }
 
-function renderPlay() {
-  // заполнить селект модпаков
-  const sel = $('#sel-instance');
+function fillInstanceSelect(sel, withMeta) {
+  if (!sel) return;
   sel.innerHTML = state.instances
-    .map((i) => `<option value="${i.id}" ${i.id === state.selectedInstance ? 'selected' : ''}>${i.name} — ${i.loader} • ${i.mcVersion}</option>`)
+    .map((i) => `<option value="${i.id}" ${i.id === state.selectedInstance ? 'selected' : ''}>` +
+      (withMeta ? `${i.name} — ${i.loader} • ${i.mcVersion}` : `${i.mcVersion} · ${i.name}`) +
+      `</option>`)
     .join('');
   if (!state.instances.length) sel.innerHTML = `<option value="">Нет модпаков</option>`;
-
-  $('#play-pack-hint').textContent = state.selectedInstance
-    ? (() => {
-        const i = state.instances.find((x) => x.id === state.selectedInstance);
-        return i ? `Версия ${i.mcVersion} • Ядро ${i.loader} • Модов: ${i.modsCount || 0}` : '';
-      })()
-    : 'Создай или выбери модпак ниже';
-
-  $('#play-instance').innerHTML = state.selectedInstance
-    ? (() => {
-        const i = state.instances.find((x) => x.id === state.selectedInstance);
-        return i
-          ? `<div class="pi-name">${i.name}</div><div class="pi-meta">${i.loader} • ${i.mcVersion}</div><div class="pi-meta">Модов: ${i.modsCount || 0}</div><div class="pi-meta dim">⏱ в игре: ${fmtPlaytime((playtime[i.id]||{}).seconds||0)} • сессий: ${(playtime[i.id]||{}).sessions||0}</div>`
-          : `<div class="pi-meta">Выбери модпак</div>`;
-      })()
-    : `<div class="pi-meta">Создай или выбери модпак</div>`;
-  syncLoadedInstance();
 }
 
-// выбор модпака из селекта на вкладке «Играть»
-$('#sel-instance').addEventListener('change', () => {
-  state.selectedInstance = $('#sel-instance').value || null;
+// Смена активной сборки (из селекта на главной или в карточке запуска)
+function applyInstanceChoice(id) {
+  state.selectedInstance = id || null;
   renderPlay();
   refreshInstalledMods();
   renderModPackBar();
-  renderInstances(); // подсветить карточку на вкладке «Модпаки»
+  renderInstances();
   modsState.page = 1;
   loadMods();
-});
+}
+
+function renderPlay() {
+  const inst = state.instances.find((x) => x.id === state.selectedInstance) || null;
+  // заполнить селекты сборок (в hero и в карточке запуска)
+  fillInstanceSelect($('#sel-instance'), true);
+  fillInstanceSelect($('#hero-inst'), false);
+
+  $('#play-pack-hint').textContent = inst
+    ? `Версия ${inst.mcVersion} • Ядро ${inst.loader} • Модов: ${inst.modsCount || 0}`
+    : 'Создай или выбери модпак ниже';
+
+  $('#play-instance').innerHTML = inst
+    ? `<div class="pi-name">${inst.name}</div><div class="pi-meta">${inst.loader} • ${inst.mcVersion}</div><div class="pi-meta">Модов: ${inst.modsCount || 0}</div><div class="pi-meta dim">⏱ в игре: ${fmtPlaytime((playtime[inst.id]||{}).seconds||0)} • сессий: ${(playtime[inst.id]||{}).sessions||0}</div>`
+    : `<div class="pi-meta">Создай или выбери модпак</div>`;
+
+  // иконка активной сборки (кастомная или первая буква)
+  const deckIcon = $('#deck-icon');
+  if (deckIcon) {
+    const ico = inst ? iconFor(inst.id) : '';
+    deckIcon.innerHTML = ico
+      ? `<img src="${ico}" alt="">`
+      : `<span class="deck-icon-fb">${inst ? iconInitial(inst.name) : '·'}</span>`;
+  }
+
+  const badge = $('#deck-badge');
+  if (badge) badge.textContent = inst ? `${inst.loader} • ${inst.mcVersion}` : 'Нет сборки';
+  const javaEl = $('#deck-java');
+  if (javaEl) javaEl.textContent = 'Java: ' + (state.javaPath ? 'своя' : 'авто');
+  const ramEl = $('#deck-ram');
+  if (ramEl) ramEl.textContent = 'RAM: ' + (state.settings.ram || 4096) + ' МБ';
+  const loadEl = $('#deck-loader');
+  if (loadEl) {
+    loadEl.textContent = 'Ядро: ' + (inst ? inst.loader : '—');
+    loadEl.classList.toggle('dim', !inst);
+  }
+  const hv = $('#hero-version');
+  if (hv) hv.textContent = inst ? inst.mcVersion : (state.selectedMc || '—');
+
+  syncLoadedInstance();
+}
+
+// выбор сборки: селект в hero («Версия игры») и селект в карточке запуска
+$('#sel-instance').addEventListener('change', () => applyInstanceChoice($('#sel-instance').value));
+const heroInstSel = $('#hero-inst');
+if (heroInstSel) heroInstSel.addEventListener('change', () => applyInstanceChoice(heroInstSel.value));
 
 // ===== Launch =====
 window.API.onGameLog((d) => {
@@ -779,15 +1260,21 @@ $('#btn-play').addEventListener('click', async () => {
   const log = $('#game-log');
   log.innerHTML = '';
   renderProgress(0, 0, '');
+  const playBtn = $('#btn-play');
+  const lbl = $('.bp-lbl', playBtn);
+  const setLbl = (t) => { if (lbl) lbl.textContent = t; else playBtn.textContent = t; };
   const inst = state.instances.find((x) => x.id === state.selectedInstance);
   if (!inst) { log.innerHTML = '<span class="err">// Выбери модпак</span>'; return; }
+  if (state.settings.confirmLaunch && !window.confirm(`Запустить сборку «${inst.name}»?`)) return;
   if (!state.javaPath) {
     await initJava();
     if (!state.javaPath) { log.innerHTML = '<span class="err">// Java не найдена. Укажи в Настройках.</span>'; return; }
   }
   const loaderMap = { Vanilla: 'vanilla', Fabric: 'Fabric', Forge: 'Forge', NeoForge: 'NeoForge' };
-  $('#btn-play').disabled = true;
-  $('#btn-play').textContent = 'ЗАПУСК...';
+  playBtn.disabled = true;
+  setLbl('Запуск...');
+  if (state.settings.autoOpenLog) setGameLogOpen(true);
+  let launched = false;
   try {
     const res = await window.API.launch({
       mcVersion: inst.mcVersion,
@@ -800,12 +1287,14 @@ $('#btn-play').addEventListener('click', async () => {
       instanceId: inst.id,
     });
     if (res && res.error) log.innerHTML += `<span class="err">// ${res.error.replace(/</g, '&lt;')}</span>`;
+    launched = !!(res && res.ok);
   } catch (e) {
     log.innerHTML += `<span class="err">// ${(e && e.message ? e.message : e).toString().replace(/</g, '&lt;')}</span>`;
   }
-  $('#btn-play').disabled = false;
-  $('#btn-play').textContent = 'ИГРАТЬ';
+  playBtn.disabled = false;
+  setLbl('Играть');
   hideProgress();
+  if (launched) await applyPostLaunchWindowBehavior();
 });
 
 // ===== Доступ к файлам версии =====
@@ -995,6 +1484,18 @@ function buildFacets() {
   return facets;
 }
 
+// Пиксельный блок земли — иконка пустого состояния каталога (как в референсе)
+const GRASS_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#7A5230"/><rect width="16" height="6" rx="3" fill="#79C03F"/><rect y="4" width="16" height="3" fill="#5FA833"/><rect x="2" y="8" width="3" height="3" fill="#59391F"/><rect x="7" y="9" width="3" height="3" fill="#59391F"/><rect x="11" y="7" width="3" height="3" fill="#59391F"/><rect x="4" y="12" width="3" height="3" fill="#59391F"/><rect x="10" y="12" width="3" height="3" fill="#59391F"/></svg>';
+
+function emptyModsBox(title, sub, withRefresh) {
+  return '<div class="mod-empty">' +
+    '<span class="me-ico">' + GRASS_SVG + '</span>' +
+    '<div class="me-title">' + title + '</div>' +
+    '<div class="me-sub">' + sub + '</div>' +
+    (withRefresh ? '<button class="btn-ghost me-btn" type="button" data-mods-refresh="1">⟳ Обновить</button>' : '') +
+    '</div>';
+}
+
 async function loadMods() {
   const q = $('#mod-search').value.trim();
   modsState.query = q;
@@ -1016,7 +1517,9 @@ async function loadMods() {
     found = null;
   }
   if (!Array.isArray(found)) {
-    grid.innerHTML = `<div class="mod-card"><h3>Нет связи с Modrinth</h3><p class="mc-desc">Проверь интернет и нажми «›», чтобы повторить.</p></div>`;
+    grid.innerHTML = emptyModsBox('Нет связи с Modrinth', 'Проверь интернет и нажми «Обновить», чтобы повторить.', true);
+    const rb1 = grid.querySelector('[data-mods-refresh]');
+    if (rb1) rb1.addEventListener('click', () => loadMods());
     $('#mod-pagination').innerHTML = `
       <button class="pg-btn" data-page="${modsState.page - 1}" ${modsState.page <= 1 ? 'disabled' : ''}>‹</button>
       <span class="pg-info">Страница ${modsState.page}</span>
@@ -1027,7 +1530,9 @@ async function loadMods() {
     return;
   }
   if (!found.length) {
-    grid.innerHTML = `<div class="mod-card"><h3>Ничего не найдено</h3><p class="mc-desc">Попробуй другой запрос, версию или категорию.</p></div>`;
+    grid.innerHTML = emptyModsBox('Нет модов', 'Попробуйте изменить фильтры или проверьте подключение к интернету.', true);
+    const rb2 = grid.querySelector('[data-mods-refresh]');
+    if (rb2) rb2.addEventListener('click', () => loadMods());
     $('#mod-pagination').innerHTML = '';
     return;
   }
@@ -1058,8 +1563,8 @@ async function loadMods() {
         </div>
         <p class="mc-desc">${(m.description || '').slice(0, 130)}</p>
         <div class="mcard-meta">
-          <span>⬇ ${fmtDownloads(m.downloads || 0)}</span>
-          <span>★ ${m.follows ? fmtDownloads(m.follows) : '0'}</span>
+          <span class="mcard-stat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 17v3h14v-3"/></svg>${fmtDownloads(m.downloads || 0)}</span>
+          <span class="mcard-stat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.2s-7.2-4.3-7.2-10a4.2 4.2 0 0 1 7.2-2.9 4.2 4.2 0 0 1 7.2 2.9c0 5.7-7.2 10-7.2 10Z"/></svg>${m.follows ? fmtDownloads(m.follows) : '0'}</span>
         </div>
         <div class="mc-actions">
           <button class="mc-btn ${isInst ? 'installed' : ''}" data-action="install" data-slug="${m.slug}" data-title="${m.title}" data-type="${type}">${isInst ? '✓ Установлен' : (MOD_TYPES[type] || MOD_TYPES.mod).action}</button>
@@ -1255,17 +1760,16 @@ async function openModDetail(slug, ctype) {
 
   const wrap = document.createElement('div');
   wrap.className = 'mod-overlay';
-  const CLOSE = 'position:absolute;top:14px;right:16px;background:transparent;border:1px solid var(--stroke);color:var(--dim);width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:1.1rem';
   wrap.innerHTML = `
-    <div class="mod-overlay-card">
-      <button onclick="this.closest('.mod-overlay').remove()" style="${CLOSE}">✕</button>
+    <section class="mod-overlay-card" role="dialog" aria-modal="true" aria-labelledby="md-title">
+      <button class="dialog-close md-close" data-md-close type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
 
       <div class="md-head">
         ${proj.icon_url
           ? `<img class="md-icon" src="${proj.icon_url}" alt="" onerror="this.style.display='none'">`
           : `<div class="md-icon placeholder">${(proj.title || '?')[0]}</div>`}
         <div class="md-headinfo">
-          <div class="md-title">${(proj.title || '').replace(/</g, '&lt;')}</div>
+          <h2 class="md-title" id="md-title">${(proj.title || '').replace(/</g, '&lt;')}</h2>
           <div class="md-author">by ${(proj.author || 'unknown').replace(/</g, '&lt;')}${proj.team ? ' и др.' : ''}</div>
           <div class="md-chips">
             ${(proj.categories || []).slice(0, 6).map((c) => `<span class="cat-chip">${c}</span>`).join('')}
@@ -1308,16 +1812,17 @@ async function openModDetail(slug, ctype) {
           <div class="md-bodytext">
             <h3>О моде</h3>
             <div>${(proj.body || proj.description || 'Нет описания').replace(/</g, '&lt;').slice(0, 3000) || 'Нет описания'}</div>
-            <div class="md-projlinks">${(proj.issues_url || proj.source_url || proj.support_url) ? '<h3 style="margin-top:1rem">Ссылки</h3>' : ''}
-              ${proj.issues_url ? `<a href="#" onclick="window.API.openExternal('${proj.issues_url}');return false">Issues</a>` : ''}
-              ${proj.source_url ? ` <a href="#" onclick="window.API.openExternal('${proj.source_url}');return false">Source</a>` : ''}</div>
+            <div class="md-projlinks">${(proj.issues_url || proj.source_url || proj.support_url) ? '<h3 class="md-links-title">Ссылки проекта</h3>' : ''}
+              ${proj.issues_url ? `<button class="md-external-link" type="button" data-external="${esc(proj.issues_url)}">Проблемы</button>` : ''}
+              ${proj.source_url ? `<button class="md-external-link" type="button" data-external="${esc(proj.source_url)}">Исходный код</button>` : ''}
+              ${proj.support_url ? `<button class="md-external-link" type="button" data-external="${esc(proj.support_url)}">Поддержка</button>` : ''}</div>
           </div>
         </div>
         <div class="md-pane" data-mpane="deps">
           <div class="md-bodytext" id="md-deps">Вкладка «Версии» — нажми на версию, чтобы увидеть зависимости.</div>
         </div>
       </div>
-    </div>`;
+    </section>`;
   document.body.appendChild(wrap);
   wrap.dataset.ptype = type;
   // у шейдеров/ресурсов/модпаков нет лоадера — прячем выбор ядра
@@ -1327,7 +1832,11 @@ async function openModDetail(slug, ctype) {
     if (lsel) lsel.style.display = 'none';
     if (llab) llab.style.display = 'none';
   }
-  wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
+  wrap.addEventListener('click', (e) => {
+    if (e.target === wrap || e.target.closest('[data-md-close]')) { wrap.remove(); return; }
+    const external = e.target.closest('[data-external]');
+    if (external) window.API.openExternal(external.dataset.external);
+  });
 
   // табы
   $$('#md-tabs .mdtab', wrap).forEach((t) => t.addEventListener('click', () => {
@@ -1439,11 +1948,11 @@ function renderDeps(wrap, version) {
   const other = version.dependencies.filter((d) => d.dependency_type !== 'required');
   box.innerHTML = '<div class="md-hint">' + version.name + '</div>';
   if (required.length) {
-    box.innerHTML += '<h4 style="margin:0.7rem 0 0.4rem;color:var(--mint)">Обязательные</h4>' +
+    box.innerHTML += '<h4 class="dep-subtitle required">Обязательные</h4>' +
       required.map((d) => `<div class="dep-row">${d.project_id ? 'Зависимый проект ID: ' + d.project_id : (d.version_id || 'версия')} <span class="cat-chip">${d.dependency_type}</span> ${d.file_name || ''}</div>`).join('');
   }
   if (other.length) {
-    box.innerHTML += '<h4 style="margin:0.7rem 0 0.4rem;color:var(--dim)">Необязательные</h4>' +
+    box.innerHTML += '<h4 class="dep-subtitle optional">Необязательные</h4>' +
       other.map((d) => `<div class="dep-row">${d.project_id ? 'Проект: ' + d.project_id : (d.version_id || '')} <span class="cat-chip">${d.dependency_type}</span> ${d.file_name || ''}</div>`).join('');
   }
 }
@@ -1506,7 +2015,7 @@ async function renderInstalledMods() {
 }
 
 // ===== Тема: свой фон + авто-подсветка из фона =====
-const DEFAULT_ACCENT = '#f0a428';
+const DEFAULT_ACCENT = '#7c43f9';
 function rgbToHsl(r, g, b) {
   r /= 255; g /= 255; b /= 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
@@ -1720,6 +2229,15 @@ function liveMs(path) {
   return base + extra;
 }
 
+function linkEmptyMarkup() {
+  return `<div class="friend-empty link-empty">
+    <span class="link-empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l2.8-2.8a4.5 4.5 0 0 0-6.4-6.4l-1.5 1.5"/><path d="M14 10.5a4.5 4.5 0 0 0-6.4 0l-2.8 2.8a4.5 4.5 0 0 0 6.4 6.4l1.5-1.5"/></svg></span>
+    <span class="link-empty-title">Добавь первый лаунчер</span>
+    <span class="link-empty-copy">Сохрани установленный .exe, чтобы запускать его отсюда.</span>
+    <button class="btn-ghost" type="button" data-link-empty-add>Выбрать приложение</button>
+  </div>`;
+}
+
 window.API.onEmbedsChanged(async (d) => {
   launcherTabs = (d && d.list) || [];
   try { linkStats = await window.API.linkStats(); } catch (e) {}
@@ -1731,7 +2249,7 @@ function renderLaunchers() {
   const grid = $('#link-grid');
   if (!grid) return;
   if (!launchers.length) {
-    grid.innerHTML = `<div class="friend-empty">Лаунчеров нет. Нажми «+ Добавить лаунчер» и выбери .exe.</div>`;
+    grid.innerHTML = linkEmptyMarkup();
     return;
   }
   grid.innerHTML = launchers.map((l, i) => {
@@ -1739,13 +2257,13 @@ function renderLaunchers() {
     const isRun = running.length > 0;
     const st = linkStatFor(l.path);
     return `<div class="link-card ${isRun ? 'running' : ''}" draggable="true" data-lidx="${i}">
-    <button class="link-del" data-ldel="${i}" title="Удалить">✕</button>
+    <button class="link-del" data-ldel="${i}" title="Удалить" aria-label="Удалить ${l.name.replace(/"/g,'&quot;')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
     <div class="link-ico-wrap">${l.icon ? `<img class="link-ico" src="${l.icon}" alt="">` : `<div class="link-ico ph">${(l.name[0] || '⇪').toUpperCase()}</div>`}</div>
     <div class="link-name">${l.name.replace(/</g, '&lt;')}</div>
-    <div class="link-status ${isRun ? 'on' : ''}">${isRun ? '● Запущен' : ''}</div>
+    <div class="link-status ${isRun ? 'on' : ''}">${isRun ? '<span class="link-status-dot"></span>Запущен' : 'Не запущен'}</div>
     <div class="link-stats">
-      <span title="Количество запусков">▶ <b data-lsess="${i}">${st.sessions || 0}</b></span>
-      <span title="Общее время">⏱ <b data-ltime="${i}">${fmtDur(liveMs(l.path))}</b></span>
+      <span title="Количество запусков"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg><b data-lsess="${i}">${st.sessions || 0}</b> запусков</span>
+      <span title="Общее время"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><b data-ltime="${i}">${fmtDur(liveMs(l.path))}</b></span>
     </div>
     <div class="link-path" title="${l.path}">${l.path.replace(/</g, '&lt;')}</div>
     <div class="link-actions">
@@ -1776,6 +2294,24 @@ function renderLaunchers() {
     saveLaunchers();
     renderLaunchers();
   }));
+  // Клик по иконке лаунчера — выбрать картинку, правый клик — сбросить
+  $$('.link-ico-wrap').forEach((w, i) => {
+    w.title = 'Клик — сменить иконку, правый клик — сбросить';
+    w.addEventListener('click', (e) => {
+      e.stopPropagation();
+      armIcon({ kind: 'launcher', idx: i });
+    });
+    w.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const l = launchers[i];
+      if (!l || !l.icon) return;
+      l.icon = '';
+      saveLaunchers();
+      renderLaunchers();
+      flash('Иконка лаунчера сброшена');
+    });
+  });
   $$('[data-lrun]').forEach((b) => b.addEventListener('click', async (e) => {
     e.stopPropagation();
     const l = launchers[parseInt(b.dataset.lrun, 10)];
@@ -1813,6 +2349,9 @@ $('#btn-link-add').addEventListener('click', async () => {
   renderLaunchers();
   flash('Лаунчер добавлен: ' + name);
 });
+$('#link-grid').addEventListener('click', (e) => {
+  if (e.target.closest('[data-link-empty-add]')) $('#btn-link-add').click();
+});
 
 // живой таймер времени у карточек раздела «Линк»
 setInterval(() => {
@@ -1826,13 +2365,27 @@ setInterval(() => {
 
 // ===== Customization: nav position / theme / density / radius / glow =====
 const CUST_KEY = 'fr_cust';
-const CUST_DEFAULTS = { nav: 'top', theme: 'void', density: 'cozy', radius: 'soft', glow: 'on', style: 'void' };
+const CUST_DEFAULTS = { nav: 'left', theme: 'void', density: 'cozy', radius: 'soft', glow: 'on', style: 'void', v: 2 };
 state.cust = { ...CUST_DEFAULTS };
-try { Object.assign(state.cust, JSON.parse(localStorage.getItem(CUST_KEY) || '{}')); } catch (e) {}
+try {
+  const savedCust = JSON.parse(localStorage.getItem(CUST_KEY) || '{}') || {};
+  Object.assign(state.cust, savedCust);
+  // Миграция старых сохранений (v1) под редизайн: главная навигация — левый рейл.
+  // Остальные выбранное оформление пользователя сохраняем.
+  if (savedCust.v !== 2) {
+    state.cust.nav = 'left';
+    state.cust.v = 2;
+    if (!['void', 'ember', 'toxic', 'crimson', 'ice', 'mono'].includes(state.cust.theme)) state.cust.theme = 'void';
+    if (!['cozy', 'compact', 'roomy'].includes(state.cust.density)) state.cust.density = 'cozy';
+    if (!['soft', 'sharp', 'round'].includes(state.cust.radius)) state.cust.radius = 'soft';
+    if (state.cust.glow !== 'on' && state.cust.glow !== 'off') state.cust.glow = 'on';
+    if (!['void', 'ember', 'toxic', 'crimson', 'ice'].includes(state.cust.style)) state.cust.style = 'void';
+  }
+} catch (e) {}
 
 // Акцент каждой темы (используется, когда своего фона нет или тему выбрали вручную)
 const THEME_ACCENTS = {
-  void:    ['#f0a428', '#ff7a3c'],
+  void:    ['#7c43f9', '#8f55f4'],
   ember:   ['#ff5a2c', '#ff9a4a'],
   toxic:   ['#8fd94a', '#c8f06a'],
   crimson: ['#f0585f', '#ff8a6a'],
@@ -1849,11 +2402,11 @@ function segSet(sel, val) {
 // плотность, углы, свечение и положение навигации. Всё это остаётся обычными
 // настройками — после пресета любой контрол можно докрутить под себя.
 const STYLE_PRESETS = [
-  { id: 'void',    label: 'Классика', desc: 'Привычный вид: янтарь, мягкие углы',            theme: 'void',    density: 'cozy',    radius: 'soft',  glow: 'on',  nav: 'top' },
-  { id: 'ember',   label: 'Жар',      desc: 'Огненный акцент, острые углы, плотно',          theme: 'ember',   density: 'compact', radius: 'sharp', glow: 'on',  nav: 'top' },
+  { id: 'void',    label: 'Классика', desc: 'Привычный вид: фиолет, мягкие углы',            theme: 'void',    density: 'cozy',    radius: 'soft',  glow: 'on',  nav: 'left' },
+  { id: 'ember',   label: 'Жар',      desc: 'Огненный акцент, острые углы, плотно',          theme: 'ember',   density: 'compact', radius: 'sharp', glow: 'on',  nav: 'left' },
   { id: 'toxic',   label: 'Токсик',   desc: 'Кислотная зелень и моноширинный шрифт',         theme: 'toxic',   density: 'compact', radius: 'round', glow: 'on',  nav: 'left' },
-  { id: 'crimson', label: 'Багрянец', desc: 'Тёмно-красный, просторный, драматичный',        theme: 'crimson', density: 'roomy',   radius: 'soft',  glow: 'on',  nav: 'top' },
-  { id: 'ice',     label: 'Лёд',      desc: 'Холодный голубой, чисто и моно-заголовки',      theme: 'ice',     density: 'roomy',   radius: 'round', glow: 'off', nav: 'top' },
+  { id: 'crimson', label: 'Багрянец', desc: 'Тёмно-красный, просторный, драматичный',        theme: 'crimson', density: 'roomy',   radius: 'soft',  glow: 'on',  nav: 'left' },
+  { id: 'ice',     label: 'Лёд',      desc: 'Холодный голубой, чисто и компактно',          theme: 'ice',     density: 'roomy',   radius: 'round', glow: 'off', nav: 'top'  },
 ];
 
 function applyStylePreset(id) {
@@ -1924,6 +2477,27 @@ bindSeg('#cust-nav', 'nav');
 bindSeg('#cust-density', 'density');
 bindSeg('#cust-radius', 'radius');
 
+// ===== Фон-арт приложения (пиксельные закаты в ui/assets) =====
+const BGPICK_KEY = 'fr_bgpick';
+const BGPICKS = ['1', '2', 'none'];
+let bgpick = '1';
+try {
+  const v = localStorage.getItem(BGPICK_KEY);
+  if (v) bgpick = v;
+} catch (e) {}
+function applyBgpick(v) {
+  const val = BGPICKS.indexOf(v) >= 0 ? v : '1';
+  document.body.dataset.bgpick = val;
+  segSet('#cust-bgpick', val);
+}
+applyBgpick(bgpick);
+$$('#cust-bgpick .seg-btn').forEach((b) => b.addEventListener('click', () => {
+  bgpick = b.dataset.value;
+  try { localStorage.setItem(BGPICK_KEY, bgpick); } catch (e) {}
+  applyBgpick(bgpick);
+  if (typeof flash === 'function') flash(bgpick === 'none' ? 'Фон: без фото' : 'Фон: пиксельный закат');
+}));
+
 $$('#cust-theme .theme-chip').forEach((b) => b.addEventListener('click', () => {
   state.cust.theme = b.dataset.theme;
   applyCust(true);
@@ -1960,6 +2534,7 @@ if (custResetBtn) custResetBtn.addEventListener('click', () => {
   launcherTabs = (emb && emb.list) || [];
   try { linkStats = await window.API.linkStats(); } catch (e) { linkStats = {}; }
   renderLaunchers();
+  if (state.settings.startPage !== 'home') gotoPage(state.settings.startPage);
 })();
 
 // ===== Прогрев вкладок =====
@@ -1982,7 +2557,7 @@ function warmUpPages() {
         void pg.offsetHeight; // форсируем построение layout/стилей
         if (!was) pg.classList.remove('active');
       });
-      ['account', 'mods', 'link'].forEach((p) => { try { refreshPageSoon(p); } catch (e) {} });
+      ['profile', 'settings', 'about', 'mods', 'link'].forEach((p) => { try { refreshPageSoon(p); } catch (e) {} });
     } catch (e) {}
   });
 }

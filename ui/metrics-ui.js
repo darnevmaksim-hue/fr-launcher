@@ -31,9 +31,10 @@
     return p(d.getDate()) + '.' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function card(lbl, val, sub) {
-    return '<div class="metric-card"><div class="m-lbl">' + lbl + '</div>' +
+    // как в референсе: крупное значение сверху, подпись снизу
+    return '<div class="metric-card" title="' + esc(sub || lbl) + '">' +
       '<div class="m-val">' + val + '</div>' +
-      (sub ? '<div class="m-sub">' + sub + '</div>' : '') + '</div>';
+      '<div class="m-lbl">' + lbl + '</div></div>';
   }
 
   // Спарклайн: RAM последней сессии по времени (SVG, viewBox масштабируется)
@@ -78,17 +79,14 @@
     }
     const last = sessions[0];
     const totalMs = sessions.reduce((p, c) => p + (c.durationMs || 0), 0);
-    const sub = sessions.length;
+    const cpu = last.peakCpu == null ? 0 : last.peakCpu;
+    // Как в референсе: 4 плитки «значение / подпись», без графика и строк сравнения.
     let html = '<div class="metric-cards">';
-    html += card('Последняя сессия', fmtDur(last.durationMs), esc(last.name) + ' · ' + fmtWhen(last.startedAt));
-    html += card('Пик RAM', fmtMb(last.peakRamMb), last.memMaxMb ? 'лимит ' + fmtMb(last.memMaxMb) : 'за сессию');
-    html += card('Средняя RAM', fmtMb(last.avgRamMb), 'за сессию');
-    html += card('Пик CPU', String(last.peakCpu == null ? 0 : last.peakCpu) + '%', 'от всех ядер');
-    html += card('Средняя CPU', String(last.avgCpu == null ? 0 : last.avgCpu) + '%', 'за сессию');
-    html += card('Всего наиграно', fmtDur(totalMs), 'сессий: ' + sub);
+    html += card('Сессий', String(sessions.length), 'всего сессий · ' + fmtDur(totalMs));
+    html += card('Памяти', fmtMb(last.peakRamMb), 'пик за сессию' + (last.memMaxMb ? ' · лимит ' + fmtMb(last.memMaxMb) : ''));
+    html += card('Диска', fmtMb(last.diskMb == null ? 0 : last.diskMb), 'занято сборкой на диске');
+    html += card('Загрузка CPU', String(cpu).replace('.', ',') + ' %', 'пик, от всех ядер');
     html += '</div>';
-    html += sparkline(last.samples);
-    html += analysisBlock(data.analysis);
     root.innerHTML = html;
   }
 

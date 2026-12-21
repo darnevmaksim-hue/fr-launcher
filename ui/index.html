@@ -5,372 +5,629 @@
   <title>FR-Launcher</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="layout.css" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="design.css" />
 </head>
-<body data-nav="top" data-theme="void" data-density="cozy" data-radius="soft" data-glow="on">
+<body data-nav="left" data-theme="void" data-density="cozy" data-radius="soft" data-glow="on" data-style="void" data-bgpick="1">
   <div class="bg-layer"></div>
   <div class="bg-grid"></div>
   <div class="bg-noise"></div>
 
   <div class="layout">
-    <!-- ===== NAV SHELL (top / bottom / left / right via body[data-nav]) ===== -->
+    <!-- ===== TOP BAR (на всю ширину) ===== -->
     <header class="topbar">
       <div class="bar-brand">
-        <div class="bar-logo">FR<span class="bar-dot">.</span></div>
-        <div class="bar-name">FR&#8209;LAUNCHER <span class="bar-tag">v<span id="app-ver">0.1.5</span></span></div>
+        <div class="bar-logo"><img src="assets/logo.png" alt="FR Launcher" draggable="false"></div>
+        <b class="bar-name">FR Launcher</b>
       </div>
 
       <nav class="nav">
-        <button class="nav-item active" data-page="home"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.6V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.6"/><path d="M9.5 21v-5.6h5V21"/></svg></span><span class="nav-lbl">Главная</span></button>
-        <button class="nav-item" data-page="mods"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span class="nav-lbl">Моды</span></button>
-        <button class="nav-item" data-page="link"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4H20v6.5"/><path d="M20 4 11 13"/><path d="M17.5 14v5a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V8A1.5 1.5 0 0 1 5 6.5h5"/></svg></span><span class="nav-lbl">Линк</span></button>
-        <button class="nav-item" data-page="account"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 20.2c0-3.4 3.2-5.6 7.2-5.6s7.2 2.2 7.2 5.6"/></svg></span><span class="nav-lbl">Аккаунт</span></button>
+        <button class="nav-item active" data-page="home"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.4 12 3.2l9 7.2"/><path d="M5.2 9.4V20a1 1 0 0 0 1 1h11.6a1 1 0 0 0 1-1V9.4"/><path d="M9.6 21v-5.4h4.8V21"/></svg></span><span class="nav-lbl">Главная</span></button>
+        <button class="nav-item" data-page="mods"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5v3H6a2 2 0 0 0-2 2v1.2h3a2.3 2.3 0 1 1 0 4.6H4V17a2 2 0 0 0 2 2h3v-3a2.3 2.3 0 1 1 4.6 0v3H17a2 2 0 0 0 2-2v-3h-3a2.3 2.3 0 1 1 0-4.6h3V9.5a2 2 0 0 0-2-2h-3v-3a2 2 0 0 0-2-2H9v2z"/></svg></span><span class="nav-lbl">Моды</span></button>
+        <button class="nav-item" data-page="link"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 14.5a4.6 4.6 0 0 0 6.5 0l3-3a4.6 4.6 0 0 0-6.5-6.5l-1.6 1.6"/><path d="M14.5 9.5a4.6 4.6 0 0 0-6.5 0l-3 3a4.6 4.6 0 0 0 6.5 6.5l1.6-1.6"/></svg></span><span class="nav-lbl">Линк</span></button>
+        <button class="nav-item" data-page="profile"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.7"/><path d="M4.9 20.2c0-3.5 3.2-5.7 7.1-5.7s7.1 2.2 7.1 5.7"/></svg></span><span class="nav-lbl">Аккаунт</span></button>
       </nav>
 
       <div class="bar-right">
-        <div class="status-pill" id="conn-status"><span class="dot"></span><span id="conn-text">SYSTEM READY</span></div>
+        <div class="status-pill" id="conn-status" title="Состояние"><span class="dot"></span><span id="conn-text">System Ready</span></div>
         <button class="mini-acct" id="acct-avatar" title="Аккаунт">?</button>
+        <div class="win-ctrls">
+          <button class="win-btn" id="win-min" title="Свернуть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
+          <button class="win-btn" id="win-max" title="Развернуть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button>
+          <button class="win-btn win-close" id="win-close" title="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+        </div>
       </div>
     </header>
 
-    <!-- ===== UPDATE POPUP ===== -->
-    <div class="overlay hidden" id="update-overlay">
-      <div class="update-modal">
-        <div class="update-head">
-          <div class="update-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19.5V5.5"/><path d="m6 11.5 6-6 6 6"/></svg></div>
-          <div class="update-title-wrap">
-            <div class="update-title">Доступна новая версия</div>
-            <div class="update-ver">FR-Launcher <b id="update-new-ver">0.0.0</b></div>
+    <div class="shell">
+      <!-- ===== LEFT RAIL ===== -->
+      <aside class="sidebar">
+        <nav class="sb-nav">
+          <button class="sb-item active" data-jump="home">
+            <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.4 12 3.2l9 7.2"/><path d="M5.2 9.4V20a1 1 0 0 0 1 1h11.6a1 1 0 0 0 1-1V9.4"/><path d="M9.6 21v-5.4h4.8V21"/></svg></span>
+            <span>Главная</span>
+          </button>
+          <button class="sb-item" data-jump="mods">
+            <span class="sb-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 7.8c0 .3.1.6.3.9l1.6 1.6c.5.5.7 1.1.7 1.7s-.2 1.2-.7 1.7l-1.6 1.6a1 1 0 0 1-.8.3c-.5-.1-.8-.5-1-.9a2.5 2.5 0 1 0-3.2 3.2c.4.2.8.5.9 1a1 1 0 0 1-.3.8l-1.6 1.6c-.5.5-1.1.7-1.7.7s-1.2-.2-1.7-.7l-1.6-1.6a1 1 0 0 0-.9-.3c-.5.1-.8.5-1 1a2.5 2.5 0 1 1-3.2-3.2c.5-.2.9-.5 1-1a1 1 0 0 0-.3-.9L2.6 12.9C2.1 12.4 2 11.8 2 11.2s.2-1.2.7-1.7l1.5-1.5c.2-.2.6-.4.9-.3.5.1.9.5 1.1 1a2.5 2.5 0 1 0 3.3-3.3c-.5-.2-.9-.6-1-1.1-.05-.3.06-.7.3-.9l1.5-1.5C10.8 1.4 11.4 1.2 12 1.2s1.2.2 1.7.7L15.3 3.5c.2.2.6.3.9.3.5-.1.8-.5 1-1a2.5 2.5 0 1 1 3.2 3.2c-.5.2-.9.5-1 1z"/></svg></span>
+            <span>Моды</span>
+          </button>
+          <button class="sb-item" data-jump="settings">
+            <span class="sb-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></span>
+            <span>Настройки</span>
+          </button>
+          <button class="sb-item" data-jump="profile">
+            <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.7"/><path d="M4.9 20.2c0-3.5 3.2-5.7 7.1-5.7s7.1 2.2 7.1 5.7"/></svg></span>
+            <span>Профиль</span>
+          </button>
+          <button class="sb-item" data-jump="about">
+            <span class="sb-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4Zm-1.05 8.1h2.1v6.5h-2.1v-6.5Zm1.05-4.5a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z"/></svg></span>
+            <span>О лаунчере</span>
+          </button>
+        </nav>
+
+        <div class="sb-foot">
+          <div class="sb-foot-row">
+            <span class="sb-foot-ico">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="2.4" fill="#5BAF4E"/><rect x="0" y="0" width="16" height="16" rx="2.4" fill="#6FC75C"/><rect x="2.6" y="3.6" width="4" height="4" rx="0.7" fill="#20321C"/><rect x="9.4" y="3.6" width="4" height="4" rx="0.7" fill="#20321C"/><rect x="5.4" y="7.4" width="5.2" height="2.4" fill="#20321C"/><rect x="4" y="9.6" width="3" height="3.8" rx="0.6" fill="#20321C"/><rect x="9" y="9.6" width="3" height="3.8" rx="0.6" fill="#20321C"/><rect x="6.6" y="9.8" width="2.8" height="2.6" fill="#20321C"/></svg>
+            </span>
+            <span class="sb-foot-txt">
+              <span class="sb-foot-name">FR Launcher</span>
+              <span class="sb-foot-ver">v<span id="app-ver">0.1.5</span></span>
+            </span>
           </div>
-          <button class="update-close" id="update-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg></button>
         </div>
-        <div class="update-changelog" id="update-changelog"></div>
-        <div class="update-status" id="update-status"></div>
-        <div class="update-actions">
-          <button class="btn-primary" id="update-btn">Обновить</button>
-          <button class="btn-ghost" id="update-later">Обновить позже</button>
+      </aside>
+
+      <!-- ===== MAIN ===== -->
+      <div class="main">
+        <!-- ===== UPDATE POPUP ===== -->
+        <div class="overlay hidden" id="update-overlay">
+          <div class="update-modal">
+            <div class="update-head">
+              <div class="update-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19.5V5.5"/><path d="m6 11.5 6-6 6 6"/></svg></div>
+              <div class="update-title-wrap">
+                <div class="update-title">Доступна новая версия</div>
+                <div class="update-ver">FR-Launcher <b id="update-new-ver">0.0.0</b></div>
+              </div>
+              <button class="update-close" id="update-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg></button>
+            </div>
+            <div class="update-changelog" id="update-changelog"></div>
+            <div class="update-status" id="update-status"></div>
+            <div class="update-actions">
+              <button class="btn-primary" id="update-btn">Обновить</button>
+              <button class="btn-ghost" id="update-later">Обновить позже</button>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
 
-    <!-- ===== CONTENT ===== -->
-    <main class="content">
+        <!-- ===== CONTENT ===== -->
+        <main class="content">
 
-      <!-- ===== HOME + PLAY (объединено) ===== -->
-      <section class="page active" id="page-home">
-        <div class="home-grid">
-          <div class="home-left">
-            <div class="eyebrow">FR LAUNCHER · FIRE CONTROL</div>
-            <h1 class="hero-title">ГОТОВ К <span class="grad">ЗАПУСКУ</span></h1>
-            <p class="hero-sub">Выбери модпак, проверь доступность и жми «Играть». Моды, друзья и другие лаунчеры — в одном месте.</p>
+        <!-- ===== HOME ===== -->
+        <section class="page active" id="page-home">
+          <div class="hero-panel">
+            <div class="hero-left">
+              <div class="hero-eyebrow">Minecraft • Твой мир</div>
+              <h1 class="hero-title">Готов к <em>запуску</em></h1>
+              <p class="hero-sub">Выбери сборку, проверь настройки<br>и начни своё приключение в мире Minecraft.</p>
 
-            <div class="play-controls card">
-              <div class="play-controls-grid">
-                <div class="field">
-                  <label>Игровое имя (offline)</label>
-                  <input type="text" id="sel-username" placeholder="Player" />
+              <button class="btn-play" id="btn-play">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 4.6v14.8L19.5 12z"/></svg>
+                <span class="bp-lbl">Играть</span>
+                <span class="bp-arrow">›</span>
+              </button>
+
+              <div class="hero-selects">
+                <div class="hero-select">
+                  <span class="hs-ico">
+                    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path d="M8 1.3 14.7 4.6 8 8 1.3 4.6Z" fill="#7CC24A"/><path d="M1.3 4.6 8 8v6.9L1.3 11.5Z" fill="#8A5A2E"/><path d="M14.7 4.6 8 8v6.9l6.7-3.4Z" fill="#6B431F"/><path d="M1.3 4.6 8 8v2L1.3 6.6Z" fill="#67A93A"/><path d="M14.7 4.6 8 8v2l6.7-1.4Z" fill="#5A9632"/><rect x="3.2" y="8.3" width="1" height="1" fill="#5E3A18"/><rect x="5" y="10.2" width="1" height="1" fill="#A97245"/><rect x="2.4" y="10.9" width="1" height="1" fill="#A97245"/><rect x="4.3" y="12.2" width="1" height="1" fill="#5E3A18"/><rect x="10.2" y="8.7" width="1" height="1" fill="#523214"/><rect x="12" y="9.7" width="1" height="1" fill="#8A5A2E"/><rect x="10.6" y="11.3" width="1" height="1" fill="#523214"/></svg>
+                  </span>
+                  <span class="hs-txt"><i>Версия игры</i><b id="hero-version">1.21.1</b></span>
+                  <span class="hs-chev">▾</span>
+                  <select id="hero-inst" class="hs-overlay" title="Сменить сборку"></select>
                 </div>
-                <div class="field">
-                  <label>Модпак</label>
-                  <select id="sel-instance"></select>
-                  <div class="field-hint" id="play-pack-hint"></div>
+                <div class="hero-select">
+                  <span class="hs-ico hs-ico-img"><img src="assets/steve.png" alt=""></span>
+                  <span class="hs-txt"><i>Профиль</i><input type="text" id="sel-username" class="hs-inp" placeholder="Player" autocomplete="off" spellcheck="false" /></span>
+                  <span class="hs-chev">▾</span>
                 </div>
               </div>
-              <button class="btn-play" id="btn-play"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M7 4.6v14.8L19.5 12z"/></svg>ИГРАТЬ</button>
+            </div>
 
-              <div class="play-instance" id="play-instance"></div>
+            <aside class="quick-panel">
+              <div class="panel-head">
+                <span class="ph-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.5 13.6h5.6L9.4 22l8.9-12.2h-5.5z"/></svg></span>
+                Быстрый старт
+              </div>
+              <div class="quick-grid" id="quick-grid"></div>
+            </aside>
+          </div>
+
+          <div class="home-bottom">
+            <section class="news-card card">
+              <div class="panel-head">
+                <span class="ph-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v12h14V6H5Z"/><path d="M6.4 7.6h8.2v1.6H6.4zM6.4 11h8.2v1.4H6.4zM6.4 14.4h5.6V16H6.4z"/><path d="M16 7.6h2.4v6.6H16z" opacity=".55"/></svg></span>
+                Последние новости
+              </div>
+              <div class="news-body">
+                <img class="news-thumb" src="assets/bg-2.jpg" alt="" />
+                <div class="news-txt">
+                  <div class="news-title">Открой мир Bedrock</div>
+                  <p class="news-desc">Сборки, гайды и загрузки новых модов — на официальном сайте.</p>
+                  <button class="news-link" id="promo-banner" type="button">Читать <span class="nl-arrow">→</span></button>
+                </div>
+              </div>
+            </section>
+
+            <section class="res-card card">
+              <div class="panel-head">
+                <span class="ph-ico"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="13" width="3.6" height="7" rx="1.2"/><rect x="10.2" y="9" width="3.6" height="11" rx="1.2"/><rect x="16.4" y="5" width="3.6" height="15" rx="1.2"/></svg></span>
+                Ресурсы
+              </div>
+              <div id="metrics-home"></div>
+            </section>
+          </div>
+
+          <div class="home-grid">
+            <section class="deck card" id="deck">
+              <div class="deck-top">
+                <div class="deck-id">
+                  <button class="deck-icon" id="deck-icon" type="button" title="Иконка сборки: клик — выбрать, правый клик — сбросить">
+                    <span class="deck-icon-fb">·</span>
+                  </button>
+                  <div class="play-instance" id="play-instance"></div>
+                </div>
+                <div class="deck-right">
+                  <select id="sel-instance" class="deck-sel" title="Активная сборка"></select>
+                  <div class="deck-badge" id="deck-badge">Нет сборки</div>
+                </div>
+              </div>
+
+              <div class="deck-hint" id="play-pack-hint"></div>
+
+              <div class="deck-actions">
+                <div class="folder-actions">
+                  <button class="btn-ghost" id="btn-open-gamedir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.6h7.4a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Папка игры</button>
+                  <button class="btn-ghost" id="btn-open-mcdir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.6h7.4a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>.minecraft</button>
+                </div>
+              </div>
+
+              <div class="deck-foot">
+                <span id="deck-java">Java: авто</span>
+                <span id="deck-ram">RAM: 4096 МБ</span>
+                <span id="deck-loader" class="dim">Ядро: —</span>
+              </div>
 
               <div class="prog" id="prog" hidden>
                 <div class="prog-head"><span id="prog-label">Подготовка...</span><span id="prog-pct">0%</span></div>
                 <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
                 <div class="prog-detail" id="prog-detail"></div>
               </div>
-              <div class="folder-actions">
-                <button class="btn-ghost" id="btn-open-gamedir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.6h7.4a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Открыть папку игры</button>
-                <button class="btn-ghost" id="btn-open-mcdir">Открыть .minecraft</button>
-              </div>
+
+              <button class="log-toggle" id="log-toggle" type="button" aria-expanded="false">
+                <span>Журнал запуска</span><span class="lt-state">открыть</span>
+              </button>
               <pre class="log" id="game-log">// Журнал запуска появится здесь</pre>
-            </div>
+            </section>
           </div>
+        </section>
 
-          <div class="home-right">
-            <div class="home-panel">
-              <div class="panel-head">Быстрый старт</div>
-              <div class="quick-grid" id="quick-grid"></div>
+        <!-- ===== MODS ===== -->
+        <section class="page" id="page-mods">
+          <div class="page-head mods-head">
+            <div class="ph-txt">
+              <h2>Моды</h2>
+              <p class="page-sub">Каталог модификаций для твоего Minecraft</p>
             </div>
-
-            <!-- Банер рекламы сайта -->
-            <a class="promo-banner" id="promo-banner" href="#">
-              <div class="promo-tag">САЙТ МОДА · BALLISTICYS</div>
-              <div class="promo-title">Открой мир <span class="grad">Ballisticys</span></div>
-              <div class="promo-desc">Сборки, гайды и загрузки наших модов — на официальном сайте.</div>
-              <div class="promo-go">Перейти на сайт <span class="promo-arrow">→</span></div>
-            </a>
-
-            <div class="home-panel">
-              <div class="panel-head">Ресурсы</div>
-              <div id="metrics-home"></div>
-            </div>
-
-            <div class="home-panel">
-              <div class="panel-head">Телеметрия системы</div>
-              <div class="telemetry-stack" id="telemetry-home"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===== MODS ===== -->
-      <section class="page" id="page-mods">
-        <div class="page-head">
-          <h2>Модуль модов</h2>
-          <p class="page-sub">Каталог Modrinth — установка прямиком в модпак</p>
-        </div>
-
-        <div class="mods-packbar">
-          <span class="mpb-label">Активный модпак</span>
-          <select id="mod-pack-select"></select>
-          <span class="mpb-meta" id="mod-pack-meta"></span>
-          <button class="btn-ghost" id="btn-modpack-here">+ Новый модпак</button>
-        </div>
-
-        <div class="mods-tabs" id="mods-tabs">
-          <button class="mtab" data-tab="instances">Модпаки</button>
-          <button class="mtab active" data-tab="browse">Каталог</button>
-          <button class="mtab" data-tab="installed">Установленные <span id="instmod-count" class="badge">0</span></button>
-          <span style="flex:1"></span>
-          <button class="btn-ghost" id="btn-new-modpack">+ Создать модпак</button>
-        </div>
-
-        <div class="mods-pane" id="pane-instances">
-          <div class="toolbar">
-            <button class="btn-ghost" id="btn-new-instance">+ Создать модпак</button>
-            <span class="mpb-meta">Изолированные сборки с собственными модами и настройками</span>
-          </div>
-          <div class="instance-grid" id="instance-grid"></div>
-        </div>
-
-        <div class="mods-pane active" id="pane-browse">
-          <div class="cat-bar" id="mod-cat-bar"></div>
-          <div class="browse-bar">
-            <select id="mod-type" class="type-select" title="Что ищем">
-              <option value="mod">Моды</option>
-              <option value="shader">Шейдеры</option>
-              <option value="resourcepack">Ресурс-паки</option>
-              <option value="modpack">Модпаки (готовые сборки)</option>
-            </select>
-            <div class="search-wrap">
-              <span class="search-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="m15.8 15.8 4.2 4.2"/></svg></span>
-              <input type="text" id="mod-search" placeholder="Поиск на Modrinth..." />
-              <button class="search-clear" id="mod-search-clear" title="Очистить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg></button>
-            </div>
-          </div>
-          <div class="mod-grid" id="mod-grid"></div>
-          <div class="pagination" id="mod-pagination"></div>
-        </div>
-
-        <div class="mods-pane" id="pane-installed">
-          <p class="page-sub" style="margin-bottom:1rem">Моды в папке выбранного инстанса. Клик по модy — вкл/выкл.</p>
-          <div class="repair-bar">
-            <button class="btn-ghost" id="btn-deps-tree">Дерево зависимостей</button>
-            <button class="btn-ghost" id="btn-repair-scan">Проверить и исправить</button>
-            <span class="repair-hint-inline" id="repair-state"></span>
-          </div>
-          <div class="deps-tree" id="deps-tree" hidden></div>
-          <div class="repair-out" id="repair-out" hidden></div>
-          <div class="installed-list" id="installed-list"></div>
-        </div>
-      </section>
-
-      <!-- ===== LINK (Хаб лаунчеров) ===== -->
-      <section class="page" id="page-link">
-        <div class="page-head">
-          <h2>Линк</h2>
-          <p class="page-sub">Масштабный хаб: добавляй другие лаунчеры (мини-игры, политика и т.д.) и запускай их из FR-Launcher</p>
-        </div>
-
-        <div class="link-toolbar">
-          <button class="btn-ghost" id="btn-link-add">+ Добавить лаунчер (.exe)</button>
-          <span class="link-hint">Перетаскивай карточки пальцем/мышью — сортировка сохранится.</span>
-        </div>
-
-        <div class="link-grid" id="link-grid">
-          <div class="friend-empty">Лаунчеров нет. Нажми «Добавить лаунчер» и выбери .exe.</div>
-        </div>
-      </section>
-
-      <!-- ===== ACCOUNT ===== -->
-      <section class="page" id="page-account">
-        <div class="page-head">
-          <h2>Аккаунт и настройки</h2>
-          <p class="page-sub">Профиль, вход и параметры лаунчера</p>
-        </div>
-
-        <div class="acct-layout">
-          <div class="card acct-hero">
-            <div class="acct-big-avatar" id="acct-big-avatar">?</div>
-            <div class="acct-big-name" id="acct-big-name">Не залогинен</div>
-            <div class="acct-big-mode" id="acct-big-mode">offline</div>
-          </div>
-
-          <div class="card acct-body">
-            <h3 class="card-title">Вход в аккаунт</h3>
-
-            <div class="acct-tabs">
-              <button class="acct-tab active" data-atab="offline">Offline-ник</button>
-              <button class="acct-tab" data-atab="microsoft">Microsoft</button>
-            </div>
-
-            <div class="acct-pane active" data-apane="offline">
-              <div class="field">
-                <label>Игровое имя</label>
-                <input type="text" id="acct-offline-name" placeholder="Steve" />
+            <div class="browse-tools">
+              <select id="mod-type" class="type-select" title="Что ищем">
+                <option value="mod">Моды</option>
+                <option value="shader">Шейдеры</option>
+                <option value="resourcepack">Ресурс-паки</option>
+                <option value="modpack">Модпаки (готовые сборки)</option>
+              </select>
+              <div class="search-wrap">
+                <span class="search-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="m15.8 15.8 4.2 4.2"/></svg></span>
+                <input type="text" id="mod-search" placeholder="Поиск по модам..." />
+                <button class="search-clear" id="mod-search-clear" title="Очистить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg></button>
               </div>
-              <p class="acct-hint">Вход по нику без интернета. Максимально простой способ играть.</p>
-              <button class="btn-primary" id="btn-acct-offline">Войти по нику</button>
+            </div>
+          </div>
+
+          <div class="mods-packbar">
+            <span class="mpb-label">Активный модпак</span>
+            <select id="mod-pack-select"></select>
+            <span class="mpb-meta" id="mod-pack-meta"></span>
+            <button class="btn-ghost" id="btn-modpack-here">+ Новый модпак</button>
+          </div>
+
+          <div class="mods-tabs" id="mods-tabs">
+            <button class="mtab" data-tab="instances">Модпаки</button>
+            <button class="mtab active" data-tab="browse">Каталог</button>
+            <button class="mtab" data-tab="installed">Установленные <span id="instmod-count" class="badge">0</span></button>
+          </div>
+
+          <div class="mods-pane" id="pane-instances">
+            <div class="toolbar">
+              <button class="btn-ghost" id="btn-new-instance">+ Создать модпак</button>
+              <span class="mpb-meta">Изолированные сборки с собственными модами и настройками</span>
+            </div>
+            <div class="instance-grid" id="instance-grid"></div>
+          </div>
+
+          <div class="mods-pane active" id="pane-browse">
+            <div class="browse-bar">
+              <div class="cat-bar" id="mod-cat-bar"></div>
+            </div>
+            <div class="mod-grid" id="mod-grid"></div>
+            <div class="pagination" id="mod-pagination"></div>
+          </div>
+
+          <div class="mods-pane" id="pane-installed">
+            <p class="page-sub pane-note">Моды в папке выбранного инстанса. Клик по моду — вкл/выкл.</p>
+            <div class="repair-bar">
+              <button class="btn-ghost" id="btn-deps-tree">Дерево зависимостей</button>
+              <button class="btn-ghost" id="btn-repair-scan">Проверить и исправить</button>
+              <span class="repair-hint-inline" id="repair-state"></span>
+            </div>
+            <div class="deps-tree" id="deps-tree" hidden></div>
+            <div class="repair-out" id="repair-out" hidden></div>
+            <div class="installed-list" id="installed-list"></div>
+          </div>
+        </section>
+
+        <!-- ===== LINK ===== -->
+        <section class="page" id="page-link">
+          <div class="page-head">
+            <div class="eyebrow">Хаб • Другие лаунчеры</div>
+            <h2>Линк</h2>
+            <p class="page-sub">Добавляй другие лаунчеры и запускай их из FR Launcher</p>
+          </div>
+
+          <div class="link-toolbar">
+            <button class="btn-primary" id="btn-link-add">+ Добавить лаунчер (.exe)</button>
+            <span class="link-hint">Перетаскивай карточки мышью — сортировка сохранится. Иконку можно заменить кликом по ней.</span>
+          </div>
+
+          <div class="link-grid" id="link-grid">
+            <div class="friend-empty link-empty">
+              <span class="link-empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l2.8-2.8a4.5 4.5 0 0 0-6.4-6.4l-1.5 1.5"/><path d="M14 10.5a4.5 4.5 0 0 0-6.4 0l-2.8 2.8a4.5 4.5 0 0 0 6.4 6.4l1.5-1.5"/></svg></span>
+              <span class="link-empty-title">Добавь первый лаунчер</span>
+              <span class="link-empty-copy">Сохрани установленный .exe, чтобы запускать его отсюда.</span>
+              <button class="btn-ghost" type="button" data-link-empty-add>Выбрать приложение</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== PROFILE ===== -->
+        <section class="page" id="page-profile">
+          <div class="page-head">
+            <div class="eyebrow">Игрок • Аккаунт</div>
+            <h2>Профиль</h2>
+            <p class="page-sub">Управляй аккаунтом и настрой отображение своего профиля</p>
+          </div>
+
+          <div class="acct-layout" id="acct-profile">
+            <div class="card acct-hero">
+              <div class="acct-big-avatar" id="acct-big-avatar">?</div>
+              <div class="acct-big-name" id="acct-big-name">Не залогинен</div>
+              <div class="acct-big-mode" id="acct-big-mode">offline</div>
+              <div class="acct-hero-hint">Профиль определяет ник, скин и доступ к серверам.</div>
             </div>
 
-            <div class="acct-pane" data-apane="microsoft">
-              <div class="ms-box">
-                <div class="ms-ribbon" aria-hidden="true"><span>НА РАЗРАБОТКЕ</span></div>
-                <svg viewBox="0 0 23 23" width="34" height="34" aria-hidden="true"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M12 1h10v10H12z"/><path fill="#00a4ef" d="M1 12h10v10H1z"/><path fill="#ffb900" d="M12 12h10v10H12z"/></svg>
-                <div class="ms-title">Вход через Microsoft</div>
-                <p class="acct-hint">Твой настоящий ник, скин, плащи и доступ на все лицензионные серверы — как в официальном лаунчере.</p>
-                <div id="ms-flow" style="display:none">
-                  <div class="ms-code-box">
-                    <div class="ms-code-label">Открой сайт и введи код:</div>
-                    <div class="ms-user-code" id="ms-usercode">------</div>
-                    <button class="btn-ghost" id="btn-ms-open" disabled>Открыть страницу входа</button>
+            <div class="card acct-body">
+              <h3 class="card-title">Аккаунт</h3>
+
+              <div class="acct-tabs">
+                <button class="acct-tab active" data-atab="offline">Offline-ник</button>
+                <button class="acct-tab" data-atab="microsoft">Microsoft</button>
+              </div>
+
+              <div class="acct-pane active" data-apane="offline">
+                <div class="field">
+                  <label>Игровое имя</label>
+                  <input type="text" id="acct-offline-name" placeholder="Steve" />
+                </div>
+                <p class="acct-hint">Вход по нику без интернета. Максимально простой способ играть.</p>
+                <button class="btn-primary" id="btn-acct-offline">Войти по нику</button>
+              </div>
+
+              <div class="acct-pane" data-apane="microsoft">
+                <div class="ms-box">
+                  <svg viewBox="0 0 23 23" width="30" height="30" aria-hidden="true"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M12 1h10v10H12z"/><path fill="#00a4ef" d="M1 12h10v10H1z"/><path fill="#ffb900" d="M12 12h10v10H12z"/></svg>
+                  <div class="ms-title-row"><div class="ms-title">Вход через Microsoft</div><span class="feature-state">Скоро</span></div>
+                  <p class="acct-hint">Твой настоящий ник, скин, плащи и доступ на все лицензионные серверы — как в официальном лаунчере.</p>
+                  <div id="ms-flow" style="display:none">
+                    <div class="ms-code-box">
+                      <div class="ms-code-label">Открой сайт и введи код:</div>
+                      <div class="ms-user-code" id="ms-usercode">------</div>
+                      <button class="btn-ghost" id="btn-ms-open" disabled>Открыть страницу входа</button>
+                    </div>
+                    <div class="lan-note" id="ms-flow-status">Ждём подтверждения...</div>
+                    <button class="btn-ghost" id="btn-ms-cancel" disabled>Отмена</button>
                   </div>
-                  <div class="lan-note" id="ms-flow-status">Ждём подтверждения...</div>
-                  <button class="btn-ghost" id="btn-ms-cancel" disabled>Отмена</button>
-                </div>
-                <div class="lan-note hidden" id="ms-err"></div>
-                <div id="ms-idle">
-                  <button class="btn-primary" id="btn-acct-ms" disabled>Войти через Microsoft</button>
-                </div>
-                <div id="ms-logged" style="display:none">
-                  <div class="ms-logged-row">
-                    <img id="ms-skin-big" class="ms-skin" alt="" width="64" height="98" />
-                    <div>
-                      <div class="ms-title">Подключено: <span id="ms-logged-name"></span></div>
-                      <div class="acct-hint" id="ms-logged-uuid"></div>
-                      <button class="btn-ghost" id="btn-acct-ms-logout">Выйти</button>
+                  <div class="lan-note hidden" id="ms-err"></div>
+                  <div id="ms-idle">
+                    <button class="btn-primary" id="btn-acct-ms" disabled>Войти через Microsoft</button>
+                  </div>
+                  <div id="ms-logged" style="display:none">
+                    <div class="ms-logged-row">
+                      <img id="ms-skin-big" class="ms-skin" alt="" width="64" height="98" />
+                      <div>
+                        <div class="ms-title">Подключено: <span id="ms-logged-name"></span></div>
+                        <div class="acct-hint" id="ms-logged-uuid"></div>
+                        <button class="btn-ghost" id="btn-acct-ms-logout">Выйти</button>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="settings-row">
-          <div class="settings-card card">
-            <h3 class="card-title">Java</h3>
-            <div class="field">
-              <label>Путь к Java (авто-поиск если пусто)</label>
-              <div class="path-row">
-                <input type="text" id="set-java" placeholder="C:\\Program Files\\Java\\..." />
-                <button class="btn-ghost" id="btn-java-browse">...</button>
+          <div class="profile-custom-grid">
+            <section class="profile-custom-card card">
+              <div>
+                <h3 class="card-title">Оформление профиля</h3>
+                <p class="page-sub">Настрой аватар и цвет карточки игрока</p>
               </div>
-            </div>
-            <div class="field">
-              <label>Выделение памяти (МБ)</label>
-              <input type="number" id="set-ram" value="4096" min="1024" step="512" />
-            </div>
+              <div class="profile-custom-controls">
+                <div class="profile-custom-item">
+                  <div class="profile-avatar-preview" id="profile-avatar-preview" aria-hidden="true">?</div>
+                  <div class="profile-custom-copy">
+                    <label class="cust-label">Аватар</label>
+                    <p class="profile-custom-hint">Показывается в профиле и верхней панели лаунчера</p>
+                    <div class="profile-custom-actions">
+                      <button class="btn-ghost" id="btn-profile-avatar">Выбрать изображение</button>
+                      <button class="btn-ghost" id="btn-profile-avatar-reset">Сбросить</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="field profile-accent-field">
+                  <label for="profile-accent">Цвет карточки профиля</label>
+                  <div class="path-row">
+                    <input type="color" id="profile-accent" value="#7c43f9" />
+                    <button class="btn-ghost" id="btn-profile-accent-reset">По умолчанию</button>
+                  </div>
+                </div>
+              </div>
+            </section>
           </div>
-          <div class="settings-card card">
-            <h3 class="card-title">Каталог игры</h3>
-            <div class="field">
-              <label>Папка .minecraft</label>
-              <div class="path-row">
-                <input type="text" id="set-mc-dir" />
-                <button class="btn-ghost" id="btn-mcdir-browse">...</button>
-              </div>
-            </div>
-          </div>
-          <div class="settings-card card">
-            <h3 class="card-title">Оформление</h3>
-            <div class="cust-group">
-              <label class="cust-label">Базовый стиль</label>
-              <div class="style-presets" id="style-presets"></div>
-            </div>
-            <div class="field">
-              <label>Свой фон (подсветка подтянется из фона автоматически)</label>
-              <div class="bg-preview" id="bg-preview"><span class="bg-preview-empty">Нет фона</span></div>
-              <div class="path-row">
-                <input type="text" id="set-bg-path" placeholder="Выбери картинку (.png/.jpg/.webp)" readonly />
-                <button class="btn-ghost" id="btn-bg-browse">Выбрать</button>
-                <button class="btn-ghost" id="btn-bg-clear">Сбросить</button>
-              </div>
-            </div>
-            <div class="field">
-              <label>Акцент (если авто-подхват не нравится)</label>
-              <div class="path-row">
-                <input type="color" id="set-accent" value="#4f8cff" />
-                <button class="btn-ghost" id="btn-accent-reset">Авто из фона</button>
-              </div>
-            </div>
+        </section>
+
+        <!-- ===== SETTINGS ===== -->
+        <section class="page" id="page-settings">
+          <div class="page-head">
+            <div class="eyebrow">Лаунчер • Параметры</div>
+            <h2>Настройки</h2>
+            <p class="page-sub">Настрой запуск игры, сборки и оформление лаунчера</p>
           </div>
 
-          <!-- ===== CUSTOMIZATION ===== -->
-          <div class="settings-card card cust-card">
-            <h3 class="card-title">Интерфейс и расположение</h3>
-
-            <div class="cust-group">
-              <label class="cust-label">Панель навигации</label>
-              <div class="seg" id="cust-nav">
-                <button class="seg-btn" data-value="top"><span class="seg-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></span><span>Сверху</span></button>
-                <button class="seg-btn" data-value="bottom"><span class="seg-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span><span>Снизу</span></button>
-                <button class="seg-btn" data-value="left"><span class="seg-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></span><span>Слева</span></button>
-                <button class="seg-btn" data-value="right"><span class="seg-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span><span>Справа</span></button>
-              </div>
-            </div>
-
-            <div class="cust-group">
-              <label class="cust-label">Тема</label>
-              <div class="theme-grid" id="cust-theme">
-                <button class="theme-chip" data-theme="void" style="--tc:#f0a428;--tc2:#ff7a3c">Void</button>
-                <button class="theme-chip" data-theme="ember" style="--tc:#ff5a2c;--tc2:#ff9a4a">Ember</button>
-                <button class="theme-chip" data-theme="toxic" style="--tc:#8fd94a;--tc2:#c8f06a">Toxic</button>
-                <button class="theme-chip" data-theme="crimson" style="--tc:#f0585f;--tc2:#ff8a6a">Crimson</button>
-                <button class="theme-chip" data-theme="ice" style="--tc:#4fd1e0;--tc2:#6ea8ff">Ice</button>
-                <button class="theme-chip" data-theme="mono" style="--tc:#c9ced6;--tc2:#8a919b">Mono</button>
-              </div>
-            </div>
-
-            <div class="cust-group">
-              <label class="cust-label">Плотность</label>
-              <div class="seg" id="cust-density">
-                <button class="seg-btn" data-value="compact"><span>Компактно</span></button>
-                <button class="seg-btn" data-value="cozy"><span>Обычно</span></button>
-                <button class="seg-btn" data-value="roomy"><span>Просторно</span></button>
-              </div>
-            </div>
-
-            <div class="cust-group">
-              <label class="cust-label">Углы</label>
-              <div class="seg" id="cust-radius">
-                <button class="seg-btn" data-value="sharp"><span>Острые</span></button>
-                <button class="seg-btn" data-value="soft"><span>Мягкие</span></button>
-                <button class="seg-btn" data-value="round"><span>Круглые</span></button>
-              </div>
-            </div>
-
-            <div class="cust-group cust-row">
-              <label class="cust-label">Свечение интерфейса</label>
-              <button class="toggle" id="cust-glow" role="switch" aria-checked="true"><span class="knob"></span></button>
-            </div>
-
-            <button class="btn-ghost" id="btn-cust-reset">Сбросить оформление</button>
+          <div class="settings-toolbar">
+            <label class="settings-search-wrap" for="settings-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+              <input type="search" id="settings-search" placeholder="Найти настройку..." autocomplete="off" />
+            </label>
+            <span class="settings-filter-count" id="settings-filter-count">Все разделы</span>
           </div>
 
-          <button class="btn-primary" id="btn-save-settings">Сохранить настройки</button>
-        </div>
-      </section>
-    </main>
+          <nav class="settings-categories" aria-label="Категории настроек">
+            <button class="settings-category active" type="button" data-settings-filter="all" aria-pressed="true">Все</button>
+            <button class="settings-category" type="button" data-settings-filter="game" aria-pressed="false">Игра</button>
+            <button class="settings-category" type="button" data-settings-filter="launcher" aria-pressed="false">Лаунчер</button>
+            <button class="settings-category" type="button" data-settings-filter="appearance" aria-pressed="false">Внешний вид</button>
+          </nav>
+
+          <div class="settings-row" id="acct-settings">
+            <div class="settings-card card" data-settings-card data-settings-category="game">
+              <h3 class="card-title">Система</h3>
+              <div class="field">
+                <label>Исполняемый файл Java</label>
+                <div class="path-row">
+                  <input type="text" id="set-java" placeholder="C:\Program Files\Java\..." />
+                  <button class="btn-ghost" id="btn-java-browse">Обзор</button>
+                </div>
+                <p class="field-hint">Оставь поле пустым для автоматического поиска.</p>
+              </div>
+              <div class="field">
+                <label>Выделение памяти (МБ)</label>
+                <input type="number" id="set-ram" value="4096" min="1024" step="512" />
+                <div class="settings-presets" aria-label="Быстрый выбор памяти">
+                  <button class="settings-preset" type="button" data-ram="2048">2 ГБ</button>
+                  <button class="settings-preset" type="button" data-ram="4096">4 ГБ</button>
+                  <button class="settings-preset" type="button" data-ram="6144">6 ГБ</button>
+                  <button class="settings-preset" type="button" data-ram="8192">8 ГБ</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card card" data-settings-card data-settings-category="game">
+              <h3 class="card-title">Расположение файлов</h3>
+              <div class="field">
+                <label>Папка .minecraft</label>
+                <div class="path-row">
+                  <input type="text" id="set-mc-dir" />
+                  <button class="btn-ghost" id="btn-mcdir-browse">Обзор</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card card" data-settings-card data-settings-category="launcher">
+              <h3 class="card-title">Поведение лаунчера</h3>
+              <div class="field">
+                <label for="set-start-page">Страница при запуске</label>
+                <select id="set-start-page">
+                  <option value="home">Главная</option>
+                  <option value="link">Линк</option>
+                  <option value="mods">Моды</option>
+                </select>
+              </div>
+              <div class="cust-group cust-row">
+                <label class="cust-label" for="set-reduced-motion">Уменьшить анимации</label>
+                <button class="toggle" id="set-reduced-motion" role="switch" aria-checked="false"><span class="knob"></span></button>
+              </div>
+              <p class="field-hint">Стартовая страница применится после перезапуска. Уменьшение анимации действует сразу.</p>
+            </div>
+
+            <div class="settings-card card" data-settings-card data-settings-category="game">
+              <h3 class="card-title">Запуск игры</h3>
+              <div class="field">
+                <label for="set-launch-behavior">Окно лаунчера после запуска Minecraft</label>
+                <select id="set-launch-behavior">
+                  <option value="keep">Оставить открытым</option>
+                  <option value="minimize">Свернуть</option>
+                  <option value="close">Закрыть</option>
+                </select>
+              </div>
+              <div class="cust-group cust-row">
+                <label class="cust-label" for="set-confirm-launch">Спрашивать подтверждение перед запуском</label>
+                <button class="toggle" id="set-confirm-launch" role="switch" aria-checked="false"><span class="knob"></span></button>
+              </div>
+              <div class="cust-group cust-row">
+                <label class="cust-label" for="set-open-log">Открывать журнал при запуске</label>
+                <button class="toggle" id="set-open-log" role="switch" aria-checked="false"><span class="knob"></span></button>
+              </div>
+              <div class="cust-group cust-row">
+                <label class="cust-label" for="set-remember-instance">Запоминать выбранную сборку</label>
+                <button class="toggle" id="set-remember-instance" role="switch" aria-checked="true"><span class="knob"></span></button>
+              </div>
+              <p class="field-hint">Выбранная сборка восстановится при следующем открытии лаунчера.</p>
+            </div>
+
+            <div class="settings-card card" data-settings-card data-settings-category="launcher">
+              <h3 class="card-title">Обновления и соединение</h3>
+              <div class="cust-group cust-row">
+                <label class="cust-label" for="set-auto-updates">Проверять обновления при запуске</label>
+                <button class="toggle" id="set-auto-updates" role="switch" aria-checked="true"><span class="knob"></span></button>
+              </div>
+              <div class="settings-action-row">
+                <button class="btn-ghost" id="btn-settings-check-updates" type="button">Проверить обновления</button>
+                <button class="btn-ghost" id="btn-settings-check-network" type="button">Проверить сеть</button>
+              </div>
+              <p class="settings-status" id="settings-network-status" aria-live="polite">Проверка сети проверит доступность игровых серверов загрузки.</p>
+            </div>
+
+            <div class="settings-card card" data-settings-card data-settings-category="launcher">
+              <h3 class="card-title">Производительность интерфейса</h3>
+              <div class="cust-group cust-row">
+                <label class="cust-label" for="set-light-mode">Облегчённый режим</label>
+                <button class="toggle" id="set-light-mode" role="switch" aria-checked="false"><span class="knob"></span></button>
+              </div>
+              <p class="field-hint">Уменьшает размытие и тяжёлые эффекты самого лаунчера. На графику Minecraft не влияет.</p>
+            </div>
+
+            <div class="settings-card card" data-settings-card data-settings-category="appearance">
+              <h3 class="card-title">Внешний вид</h3>
+              <div class="cust-group">
+                <label class="cust-label">Базовый стиль</label>
+                <div class="style-presets" id="style-presets"></div>
+              </div>
+              <div class="cust-group">
+                <label class="cust-label">Готовый фон</label>
+                <div class="seg" id="cust-bgpick">
+                  <button class="seg-btn" data-value="1"><span class="seg-ico"><i class="bg-sw bg-sw-1"></i></span><span>Закат</span></button>
+                  <button class="seg-btn" data-value="2"><span class="seg-ico"><i class="bg-sw bg-sw-2"></i></span><span>Сумерки</span></button>
+                  <button class="seg-btn" data-value="none"><span class="seg-ico"><i class="bg-sw bg-sw-0"></i></span><span>Без фото</span></button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Своё изображение</label>
+                <div class="bg-preview" id="bg-preview"><span class="bg-preview-empty">Нет фона</span></div>
+                <div class="path-row">
+                  <input type="text" id="set-bg-path" placeholder="PNG, JPG или WebP" readonly />
+                  <button class="btn-ghost" id="btn-bg-browse">Выбрать</button>
+                  <button class="btn-ghost" id="btn-bg-clear">Сбросить</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Цвет акцента</label>
+                <div class="path-row">
+                  <input type="color" id="set-accent" value="#7c43f9" />
+                  <button class="btn-ghost" id="btn-accent-reset">Автоматически</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card card cust-card" data-settings-card data-settings-category="appearance">
+              <h3 class="card-title">Интерфейс</h3>
+
+              <div class="cust-group">
+                <label class="cust-label">Панель навигации</label>
+                <div class="seg" id="cust-nav">
+                  <button class="seg-btn" data-value="top"><span class="seg-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></span><span>Сверху</span></button>
+                  <button class="seg-btn" data-value="bottom"><span class="seg-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span><span>Снизу</span></button>
+                  <button class="seg-btn" data-value="left"><span class="seg-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></span><span>Слева</span></button>
+                  <button class="seg-btn" data-value="right"><span class="seg-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span><span>Справа</span></button>
+                </div>
+              </div>
+
+              <div class="cust-group">
+                <label class="cust-label">Тема</label>
+                <div class="theme-grid" id="cust-theme">
+                  <button class="theme-chip" data-theme="void" style="--tc:#7c43f9;--tc2:#8f55f4">Void</button>
+                  <button class="theme-chip" data-theme="ember" style="--tc:#e4846e;--tc2:#d87860">Ember</button>
+                  <button class="theme-chip" data-theme="toxic" style="--tc:#a3e635;--tc2:#c8f06a">Toxic</button>
+                  <button class="theme-chip" data-theme="crimson" style="--tc:#fb7185;--tc2:#ff9aa8">Crimson</button>
+                  <button class="theme-chip" data-theme="ice" style="--tc:#67e8f9;--tc2:#9ad9ff">Ice</button>
+                  <button class="theme-chip" data-theme="mono" style="--tc:#e7e5e4;--tc2:#a8a29e">Mono</button>
+                </div>
+              </div>
+
+              <div class="cust-group">
+                <label class="cust-label">Плотность</label>
+                <div class="seg" id="cust-density">
+                  <button class="seg-btn" data-value="compact"><span>Компактно</span></button>
+                  <button class="seg-btn" data-value="cozy"><span>Обычно</span></button>
+                  <button class="seg-btn" data-value="roomy"><span>Просторно</span></button>
+                </div>
+              </div>
+
+              <div class="cust-group">
+                <label class="cust-label">Углы</label>
+                <div class="seg" id="cust-radius">
+                  <button class="seg-btn" data-value="sharp"><span>Острые</span></button>
+                  <button class="seg-btn" data-value="soft"><span>Мягкие</span></button>
+                  <button class="seg-btn" data-value="round"><span>Круглые</span></button>
+                </div>
+              </div>
+
+              <div class="cust-group cust-row">
+                <label class="cust-label">Свечение интерфейса</label>
+                <button class="toggle" id="cust-glow" role="switch" aria-checked="true"><span class="knob"></span></button>
+              </div>
+
+              <button class="btn-ghost" id="btn-cust-reset">Сбросить оформление</button>
+            </div>
+
+          </div>
+          <div class="settings-footer">
+            <p>Путь к Java, память и каталог сохраняются кнопкой. Переключатели применяются сразу.</p>
+            <button class="btn-primary" id="btn-save-settings">Сохранить изменения</button>
+          </div>
+          <div class="settings-empty card" id="settings-empty" hidden>Ничего не найдено. Попробуй другой запрос.</div>
+        </section>
+
+        <!-- ===== ABOUT ===== -->
+        <section class="page" id="page-about">
+          <div class="page-head">
+            <div class="eyebrow">Информация • FR Launcher</div>
+            <h2>О лаунчере</h2>
+            <p class="page-sub">Версия и информация о проекте</p>
+          </div>
+          <div class="about-card card" id="acct-about">
+            <div class="about-brandmark"><img src="assets/logo.png" alt="FR Launcher" /></div>
+            <div class="about-body">
+              <div class="about-name">FR Launcher</div>
+              <div class="about-ver">Версия <b id="about-ver">0.1.5</b> · GPL-3.0</div>
+              <p class="about-desc">Сборки Minecraft, моды и инструменты для запуска — в одном приложении.</p>
+            </div>
+          </div>
+        </section>
+        </main>
+      </div>
+    </div>
   </div>
 
   <div class="gprog" id="gprog" hidden>
@@ -378,6 +635,9 @@
     <div class="gprog-track"><div class="gprog-fill" id="gprog-fill"></div></div>
     <div class="gprog-detail" id="gprog-detail"></div>
   </div>
+
+  <input type="file" id="icon-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+  <input type="file" id="profile-avatar-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
 
   <script src="tauri-shim.js"></script>
   <script src="renderer.js"></script>
