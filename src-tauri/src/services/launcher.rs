@@ -19,6 +19,14 @@ struct GameSession {
 static GAME_SESSION: Mutex<Option<GameSession>> = Mutex::new(None);
 static GAME_APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 
+/// Последняя строка вывода игры (для диагностики падения).
+static LAST_GAME_LINE: Mutex<Option<String>> = Mutex::new(None);
+
+fn set_last_game_line(line: &str) {
+    let mut guard = LAST_GAME_LINE.lock().unwrap();
+    *guard = Some(line.to_string());
+}
+
 pub fn is_game_running() -> bool {
     GAME_SESSION.lock().unwrap().is_some()
 }
@@ -257,17 +265,28 @@ pub async fn launch(profile: &Profile, app: AppHandle, username: Option<String>)
         GAME_SESSION.lock().unwrap().take();
         let code = status.as_ref().ok().and_then(|s| s.code()).unwrap_or(-1);
         log::info!("fr-launch: процесс завершился, код {code}");
+        // Если процесс упал, показываем последнюю строку вывода игры как причину.
+        if code != 0 {
+            let last = LAST_GAME_LINE.lock().unwrap().clone();
+            let msg = if let Some(l) = last {
+                format!("Game crashed (code {code}): {l}")
+            } else {
+                format!("Game crashed (code {code})")
+            };
+            let _ = emit_game_log(&app_exit, msg, "error");
+        } else {
+            let _ = emit_game_log(
+                &app_exit,
+                format!("Game exited (code {code})"),
+                if code == 0 { "success" } else { "error" },
+            );
+        }
         let _ = app_exit.emit(
             "game-exit",
             serde_json::json!({
                 "profileId": profile_id,
                 "exitCode": code,
             }),
-        );
-        let _ = emit_game_log(
-            &app_exit,
-            format!("Game exited (code {code})"),
-            if code == 0 { "success" } else { "error" },
         );
     });
 
@@ -350,6 +369,7 @@ fn stream_game_output<R: std::io::Read + Send + 'static>(
         if trimmed.is_empty() {
             continue;
         }
+        set_last_game_line(trimmed);
         log::info!("game{}: {}", if is_stderr { "!" } else { "" }, trimmed);
         if should_skip_game_log(trimmed, is_stderr) {
             continue;
