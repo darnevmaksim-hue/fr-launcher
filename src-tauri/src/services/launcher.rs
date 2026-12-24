@@ -379,9 +379,9 @@ fn stream_game_output<R: std::io::Read + Send + 'static>(
         if should_skip_game_log(trimmed, is_stderr) {
             continue;
         }
-        let level = if is_stderr && trimmed.contains("ERROR") {
+        let level = if trimmed.contains("ERROR") {
             "error"
-        } else if is_stderr && trimmed.contains("WARN") {
+        } else if trimmed.contains("WARN") {
             "warn"
         } else {
             "info"
