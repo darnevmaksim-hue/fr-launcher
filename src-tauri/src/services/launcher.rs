@@ -392,7 +392,9 @@ fn stream_game_output<R: std::io::Read + Send + 'static>(
 
 fn should_skip_game_log(line: &str, is_stderr: bool) -> bool {
     let lower = line.to_lowercase();
-    if lower.contains("mixin") || lower.contains("[debug]") || lower.contains("loading mixin") {
+    // Пропускаем только чисто отладочные строки про mixin,
+    // но показываем предупреждения/ошибки, связанные с mixin.
+    if (lower.contains("mixin") && (lower.contains("debug") || lower.contains("loading mixin"))) {
         return true;
     }
     if !is_stderr && lower.starts_with("[") && lower.contains("]") && !lower.contains("error") {
