@@ -473,6 +473,13 @@ fn extract_zip_to(zip_path: &Path, dest: &Path) -> Result<()> {
         if !out.starts_with(&dest) {
             continue;
         }
+        // Уже извлечено прошлым запуском — не перезаписываем: работающая игра
+        // держит нативные DLL открытыми, и перезапись падает с os error 32.
+        if let Ok(meta) = std::fs::metadata(&out) {
+            if meta.is_file() && meta.len() == entry.size() {
+                continue;
+            }
+        }
         if let Some(parent) = out.parent() {
             std::fs::create_dir_all(parent)?;
         }
