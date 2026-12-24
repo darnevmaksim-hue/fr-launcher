@@ -3,6 +3,7 @@ use crate::models::{GameLogEntry, Profile};
 use crate::services::{
     auth, authlib_injector, instance_meta, java, paths, version_resolve, versions,
 };
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
@@ -77,88 +78,135 @@ pub async fn launch(profile: &Profile, app: AppHandle, username: Option<String>)
 
     let natives = paths::natives_dir(&version_id);
 
+    let separator = if cfg!(windows) { ";" } else { ":" };
     let cp = resolved
         .classpath
         .iter()
         .map(|p| p.to_string_lossy().to_string())
         .collect::<Vec<_>>()
-        .join(if cfg!(windows) { ";" } else { ":" });
+        .join(separator);
 
     let account = auth::get_account()?;
     let asset_index = resolve_asset_index(&profile.mc_version)?;
 
-    let mut cmd = Command::new(&java_path);
+    let game_dir_str = game.to_string_lossy().to_string();
+    let assets_root = paths::assets_dir().to_string_lossy().to_string();
+    let library_dir = paths::libraries_dir().to_string_lossy().to_string();
+    let natives_path = natives.to_string_lossy().to_string();
 
+    // Данные аккаунта для плейсхолдеров игровых аргументов (как в Electron).
+    let (player_name, player_uuid, access_token, user_type) = match &account {
+        Some(acc) => {
+            let ut = match acc.auth_type.as_str() {
+                "microsoft" => "msa",
+                "elyby" => "mojang",
+                _ => "legacy",
+            };
+            (
+                acc.username.clone(),
+                acc.uuid.replace('-', ""),
+                acc.access_token.clone(),
+                ut.to_string(),
+            )
+        }
+        None => {
+            let name = username
+                .clone()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "Player".to_string());
+            let uuid = offline_uuid(&name);
+            (name, uuid, "0".to_string(), "legacy".to_string())
+        }
+    };
+    let user_properties = if user_type == "msa" {
+        r#"{"premium":true,"signedMinecraftJar":false}"#.to_string()
+    } else {
+        "{}".to_string()
+    };
+
+    let mut vars: HashMap<&str, String> = HashMap::new();
+    vars.insert("auth_player_name", player_name);
+    vars.insert("version_name", resolved.version_id.clone());
+    vars.insert("game_directory", game_dir_str);
+    vars.insert("assets_root", assets_root.clone());
+    vars.insert("assets_index_name", asset_index);
+    vars.insert("auth_uuid", player_uuid);
+    vars.insert("auth_access_token", access_token.clone());
+    vars.insert("user_type", user_type);
+    vars.insert("version_type", "release".to_string());
+    vars.insert("natives_directory", natives_path.clone());
+    vars.insert("launcher_name", "FR-Launcher".to_string());
+    vars.insert("launcher_version", "1.0".to_string());
+    vars.insert("classpath", cp.clone());
+    vars.insert("library_directory", library_dir);
+    vars.insert("classpath_separator", separator.to_string());
+    vars.insert("resolution_width", "854".to_string());
+    vars.insert("resolution_height", "480".to_string());
+    vars.insert("auth_session", access_token);
+    vars.insert("user_properties", user_properties);
+    vars.insert("game_assets", assets_root);
+    vars.insert("tlauncher_skin", String::new());
+    vars.insert("clientid", String::new());
+    vars.insert("auth_xuid", String::new());
+
+    // JVM-аргументы: раскрываем плейсхолдеры (${library_directory}, ${classpath} и т.д.),
+    // как Electron перед spawn.
+    let mut jvm_args: Vec<String> = resolved
+        .jvm_args
+        .iter()
+        .map(|raw| subst_placeholders(raw, &vars))
+        .collect();
+    let has_cp_in_jvm = jvm_args.iter().any(|a| a == "-cp" || a.starts_with("-cp "));
+
+    // Память как в Electron: если профиль не задаёт -Xmx — добавляем сами.
+    if !jvm_args.iter().any(|a| a.contains("-Xmx")) {
+        jvm_args.insert(0, format!("-Xmx{}M", profile.ram_mb));
+        if !jvm_args.iter().any(|a| a.contains("-Xms")) {
+            jvm_args.push("-Xms256M".to_string());
+        }
+    }
+    if !jvm_args.iter().any(|a| a.contains("java.library.path")) {
+        jvm_args.push(format!("-Djava.library.path={natives_path}"));
+    }
+
+    let game_args: Vec<String> = resolved
+        .game_args
+        .iter()
+        .map(|raw| subst_placeholders(raw, &vars))
+        .collect();
+
+    let mut cmd = Command::new(&java_path);
     if let Some(acc) = &account {
         if acc.auth_type == "elyby" {
             let injector = authlib_injector::ensure_jar_or_err().await?;
             cmd.arg(format!("-javaagent:{}=ely.by", injector.to_string_lossy()));
         }
     }
-
-    // Forge/NeoForge подставляют в JVM-аргументы плейсхолдеры — их нужно раскрыть,
-    // иначе modlauncher не найдёт модули (${library_directory}, ${classpath_separator} и т.д.).
-    let separator = if cfg!(windows) { ";" } else { ":" };
-    let library_dir = paths::libraries_dir().to_string_lossy().to_string();
-    let natives_path = natives.to_string_lossy().to_string();
-    for raw in &resolved.jvm_args {
-        let arg = raw
-            .replace("${library_directory}", &library_dir)
-            .replace("${classpath_separator}", separator)
-            .replace("${natives_directory}", &natives_path)
-            .replace("${version_name}", &version_id)
-            .replace("${classpath}", &cp)
-            .replace("${launcher_name}", "FR-Launcher")
-            .replace("${launcher_version}", env!("CARGO_PKG_VERSION"));
+    for arg in &jvm_args {
         cmd.arg(arg);
     }
-    log::info!(
-        "fr-launch: java={} version={} classpath_entries={} jvm_args={}",
-        java_path,
-        version_id,
-        resolved.classpath.len(),
-        resolved.jvm_args.len()
-    );
-
-    if !resolved
-        .jvm_args
-        .iter()
-        .any(|a| a.contains("enable-native-access"))
-    {
-        cmd.arg("--enable-native-access=ALL-UNNAMED");
+    // Современный формат кладёт `-cp ${classpath}` в jvm args; старому нужен ручной.
+    if !has_cp_in_jvm {
+        cmd.arg("-cp").arg(&cp);
     }
-
-    cmd.arg(format!("-Xmx{}M", profile.ram_mb))
-        .arg(format!("-Xms{}M", profile.ram_mb.min(1024)))
-        .arg(format!("-Djava.library.path={}", natives.display()))
-        .arg("-cp")
-        .arg(cp)
-        .arg(&resolved.main_class)
-        .current_dir(&game)
+    cmd.arg(&resolved.main_class);
+    for arg in &game_args {
+        cmd.arg(arg);
+    }
+    cmd.current_dir(&game)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    if let Some(acc) = &account {
-        cmd.arg("--username").arg(&acc.username);
-        cmd.arg("--uuid").arg(&acc.uuid);
-        cmd.arg("--accessToken").arg(&acc.access_token);
-        let user_type = match acc.auth_type.as_str() {
-            "microsoft" => "msa",
-            "elyby" => "mojang",
-            _ => "legacy",
-        };
-        cmd.arg("--userType").arg(user_type);
-    } else {
-        cmd.arg("--username")
-            .arg(username.unwrap_or_else(|| "Player".into()));
-    }
-
-    cmd.arg("--version").arg(&resolved.version_id);
-    cmd.arg("--gameDir").arg(&game);
-    cmd.arg("--assetsDir").arg(paths::assets_dir());
-    cmd.arg("--assetIndex").arg(&asset_index);
-    cmd.arg("--versionType").arg("release");
+    log::info!(
+        "fr-launch: java={} version={} classpath_entries={} jvm_args={} game_args={} cp_in_jvm={}",
+        java_path,
+        version_id,
+        resolved.classpath.len(),
+        jvm_args.len(),
+        game_args.len(),
+        has_cp_in_jvm
+    );
 
     emit_game_log(
         &app,
@@ -233,6 +281,40 @@ pub fn kill_game() -> Result<()> {
     } else {
         Err(err("No game is running"))
     }
+}
+
+/// Подстановка `${key}` как в Electron: неизвестные плейсхолдеры -> "".
+fn subst_placeholders(input: &str, vars: &HashMap<&str, String>) -> String {
+    if !input.contains("${") {
+        return input.to_string();
+    }
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(start) = rest.find("${") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 2..];
+        if let Some(end) = after.find('}') {
+            let key = &after[..end];
+            if let Some(value) = vars.get(key) {
+                out.push_str(value);
+            }
+            rest = &after[end + 1..];
+        } else {
+            out.push_str("${");
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Офлайн-UUID как у Java `UUID.nameUUIDFromBytes("OfflinePlayer:"+name)` (MD5, v3).
+fn offline_uuid(name: &str) -> String {
+    let digest = md5::compute(format!("OfflinePlayer:{name}").as_bytes());
+    let mut bytes = digest.0;
+    bytes[6] = (bytes[6] & 0x0f) | 0x30;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    hex::encode(bytes)
 }
 
 fn resolve_asset_index(mc_version: &str) -> Result<String> {
