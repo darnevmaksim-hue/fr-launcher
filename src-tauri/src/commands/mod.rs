@@ -7,7 +7,7 @@ use crate::models::{
 };
 use crate::services::{
     auth, backgrounds, changelog, config, curseforge, download, export, installer, java, launcher,
-    mod_deps, modrinth, mods, paths, profiles, skin_avatar, versions,
+    mod_deps, modrinth, mods, paths, profiles, skin_avatar, update, versions,
 };
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
@@ -159,12 +159,31 @@ pub async fn fetch_changelog() -> Result<ChangelogFeed> {
 #[tauri::command]
 pub async fn check_launcher_update() -> Result<Option<LauncherUpdateInfo>> {
     let current = env!("CARGO_PKG_VERSION");
-    let release = changelog::check_launcher_update(current).await?;
+    let release = update::check_for_update(current).await?;
     Ok(release.map(|r| LauncherUpdateInfo {
-        version: r.tag_name,
-        url: r.html_url,
-        notes: r.body,
+        version: r.version,
+        url: r.download_url,
+        notes: Some(r.changelog),
     }))
+}
+
+#[tauri::command]
+pub async fn download_launcher_update(url: String) -> Result<bool> {
+    // Скачиваем во временную папку.
+    let dest = std::env::temp_dir().join("FR-Launcher-Update");
+    let is_zip = url.to_lowercase().ends_with(".zip");
+    update::download_update(&url, &dest).await?;
+    Ok(is_zip)
+}
+
+#[tauri::command]
+pub fn install_launcher_update(installer_path: String) -> Result<()> {
+    let path = std::path::PathBuf::from(&installer_path);
+    if path.to_string_lossy().to_lowercase().ends_with(".zip") {
+        update::install_update_zip(&path)
+    } else {
+        update::install_update_exe(&path)
+    }
 }
 
 #[tauri::command]

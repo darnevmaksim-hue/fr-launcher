@@ -24,6 +24,7 @@ pub mod paths;
 pub mod profiles;
 pub mod skin_avatar;
 pub mod store;
+pub mod update;
 pub mod version_ord;
 pub mod version_resolve;
 pub mod versions;

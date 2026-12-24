@@ -8,7 +8,6 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::time::Instant;
 use tauri::{AppHandle, Emitter};
 
 struct GameSession {
@@ -251,7 +250,6 @@ pub async fn launch(profile: &Profile, app: AppHandle, username: Option<String>)
     let app_stderr = app.clone();
     let app_exit = app.clone();
     let profile_id = profile.id.clone();
-    let started_at = Instant::now();
 
     let mut stream_threads = Vec::new();
     if let Some(out) = stdout {
@@ -394,7 +392,7 @@ fn should_skip_game_log(line: &str, is_stderr: bool) -> bool {
     let lower = line.to_lowercase();
     // Пропускаем только чисто отладочные строки про mixin,
     // но показываем предупреждения/ошибки, связанные с mixin.
-    if (lower.contains("mixin") && (lower.contains("debug") || lower.contains("loading mixin"))) {
+    if lower.contains("mixin") && (lower.contains("debug") || lower.contains("loading mixin")) {
         return true;
     }
     if !is_stderr && lower.starts_with("[") && lower.contains("]") && !lower.contains("error") {
