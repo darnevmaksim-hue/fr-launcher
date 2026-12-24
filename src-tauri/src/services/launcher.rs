@@ -253,14 +253,19 @@ pub async fn launch(profile: &Profile, app: AppHandle, username: Option<String>)
     let profile_id = profile.id.clone();
     let started_at = Instant::now();
 
+    let mut stream_threads = Vec::new();
     if let Some(out) = stdout {
-        std::thread::spawn(move || stream_game_output(out, app_stdout, false));
+        stream_threads.push(std::thread::spawn(move || stream_game_output(out, app_stdout, false)));
     }
     if let Some(out) = stderr {
-        std::thread::spawn(move || stream_game_output(out, app_stderr, true));
+        stream_threads.push(std::thread::spawn(move || stream_game_output(out, app_stderr, true)));
     }
 
     std::thread::spawn(move || {
+        // Ждём завершения чтения вывода игры, чтобы LAST_GAME_LINE был заполнен.
+        for t in stream_threads {
+            let _ = t.join();
+        }
         let status = child.wait();
         GAME_SESSION.lock().unwrap().take();
         let code = status.as_ref().ok().and_then(|s| s.code()).unwrap_or(-1);
