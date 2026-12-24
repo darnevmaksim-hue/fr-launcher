@@ -545,6 +545,73 @@ pub async fn poll_device_login(session: &DeviceCodeSession) -> Result<Option<Aut
     Ok(None)
 }
 
+/// Результат одного опроса device-code для UI (renderer ждёт status/токены).
+pub enum DevicePoll {
+    Pending,
+    SlowDown,
+    Denied,
+    Expired,
+    Done {
+        access_token: String,
+        refresh_token: Option<String>,
+    },
+}
+
+/// Один запрос токена по device_code без обмена на Xbox/Minecraft.
+pub async fn poll_device_code(device_code: &str) -> Result<DevicePoll> {
+    let client_id = resolve_ms_client_id()?;
+    let client = reqwest::Client::new();
+    let response = client
+        .post(TOKEN_URL)
+        .header("Accept", "application/json")
+        .form(&[
+            ("client_id", client_id.as_str()),
+            ("grant_type", DEVICE_CODE_GRANT),
+            ("device_code", device_code),
+        ])
+        .send()
+        .await?;
+    let status = response.status();
+    let body = response.text().await?;
+
+    if let Ok(res) = serde_json::from_str::<TokenResponse>(&body) {
+        if let Some(token) = res.access_token {
+            return Ok(DevicePoll::Done {
+                access_token: token,
+                refresh_token: res.refresh_token,
+            });
+        }
+        match res.error.as_deref() {
+            Some("authorization_pending") => return Ok(DevicePoll::Pending),
+            Some("slow_down") => return Ok(DevicePoll::SlowDown),
+            Some("expired_token") => return Ok(DevicePoll::Expired),
+            Some("access_denied") | Some("authorization_declined") => return Ok(DevicePoll::Denied),
+            Some(e) => {
+                let detail = res
+                    .error_description
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| e.to_string());
+                return Err(err(detail));
+            }
+            None => return Ok(DevicePoll::Pending),
+        }
+    }
+    if status.is_server_error() {
+        return Err(err("Sign-in service is unavailable. Try again later."));
+    }
+    Ok(DevicePoll::Pending)
+}
+
+/// Завершает вход: обменивает токен Microsoft на аккаунт Minecraft и сохраняет его.
+pub async fn complete_ms_token(
+    access_token: &str,
+    refresh_token: Option<String>,
+) -> Result<AuthAccount> {
+    let account = complete_xbox_chain(access_token, refresh_token).await?;
+    save_account(&account)?;
+    Ok(account)
+}
+
 pub async fn complete_device_login(session: DeviceCodeSession) -> Result<AuthAccount> {
     begin_login_flow();
     let interval = session.interval.max(5);
@@ -867,7 +934,7 @@ async fn minecraft_profile(token: &str) -> Result<McProfile> {
     .await
 }
 
-fn offline_uuid(username: &str) -> String {
+pub(crate) fn offline_uuid(username: &str) -> String {
     let digest = md5::compute(format!("OfflinePlayer:{username}"));
     let mut bytes = digest.0;
     bytes[6] = (bytes[6] & 0x0f) | 0x30;
@@ -893,7 +960,7 @@ fn offline_uuid(username: &str) -> String {
     )
 }
 
-fn format_uuid(id: &str) -> String {
+pub(crate) fn format_uuid(id: &str) -> String {
     if id.len() == 32 {
         format!(
             "{}-{}-{}-{}-{}",

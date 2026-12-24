@@ -1,6 +1,7 @@
 use crate::error::{err, Result};
 use crate::services::download::{download_to, DownloadOpts, ProgressCtx};
-use crate::services::paths::{cache_dir, game_root};
+use crate::services::paths::{cache_dir, game_root, versions_dir};
+use crate::services::version_ord::{neoforge_prefix, version_sort_key};
 use std::process::{Command, Stdio};
 
 pub async fn get_recommended_forge_version(mc_version: &str) -> Result<String> {
@@ -90,43 +91,43 @@ pub async fn install_forge(
         return Err(err("Forge installer failed"));
     }
 
+    let exact_id = format!("{mc_version}-forge-{forge_version}");
+    if versions_dir()
+        .join(&exact_id)
+        .join(format!("{exact_id}.json"))
+        .exists()
+    {
+        return Ok(exact_id);
+    }
     crate::services::mojang::find_loader_version_id(mc_version, "forge")
 }
 
-fn neoforge_prefix(mc_version: &str) -> String {
-    let parts: Vec<&str> = mc_version.split('.').collect();
-    if parts.len() >= 3 && parts[0] == "1" {
-        format!("{}.{}", parts[1], parts[2])
-    } else if parts.len() >= 2 {
-        format!("{}.{}", parts[0], parts[1])
-    } else {
-        mc_version.to_string()
-    }
-}
-
 pub async fn get_latest_neoforge_version(mc_version: &str) -> Result<String> {
-    let prefix = neoforge_prefix(mc_version);
+    let prefix = format!("{}.", neoforge_prefix(mc_version));
     let url = "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge";
     let data: serde_json::Value = reqwest::get(url).await?.json().await?;
     let versions = data["versions"]
         .as_array()
         .ok_or_else(|| err("NeoForge version list missing"))?;
 
-    let mut best: Option<String> = None;
+    let mut best: Option<(String, (u8, Vec<u64>, String))> = None;
     for v in versions {
-        let s = v.as_str().unwrap_or("");
-        if !s.starts_with(&prefix) {
+        let s = v.as_str().unwrap_or("").trim();
+        if s.is_empty() || !s.starts_with(&prefix) {
             continue;
         }
-        if s.contains("beta") || s.contains("alpha") {
+        let low = s.to_lowercase();
+        if low.contains("beta") || low.contains("alpha") || low.contains("snapshot") {
             continue;
         }
-        if best.as_ref().map_or(true, |b| s > b.as_str()) {
-            best = Some(s.to_string());
+        let key = version_sort_key(s);
+        if best.as_ref().map_or(true, |(_, bk)| key > *bk) {
+            best = Some((s.to_string(), key));
         }
     }
 
-    best.ok_or_else(|| err(format!("No NeoForge build for Minecraft {}", mc_version)))
+    best.map(|(v, _)| v)
+        .ok_or_else(|| err(format!("No NeoForge build for Minecraft {}", mc_version)))
 }
 
 pub async fn install_neoforge(
@@ -199,5 +200,13 @@ pub async fn install_neoforge(
         return Err(err("NeoForge installer failed"));
     }
 
+    let exact_id = format!("neoforge-{neoforge_version}");
+    if versions_dir()
+        .join(&exact_id)
+        .join(format!("{exact_id}.json"))
+        .exists()
+    {
+        return Ok(exact_id);
+    }
     crate::services::mojang::find_loader_version_id(mc_version, "neoforge")
 }

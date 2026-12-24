@@ -6,7 +6,9 @@
 //! реализуются поверх Rust-ядра (за основу взяты сервисы HorizonUI, GPL-3.0).
 
 use crate::error::{err, Result};
-use crate::services::{auth, installer, instance_meta, java, launcher, paths, store};
+use crate::services::{
+    auth, installer, instance_meta, java, launcher, legacy, link, paths, store, version_ord,
+};
 use serde_json::{json, Value};
 use std::path::Path;
 use std::time::Duration;
@@ -154,9 +156,24 @@ async fn launch_instance(args: &[Value], app: AppHandle) -> Result<Value> {
     // Подхватываем уже установленную версию (например, из Electron-версии).
     let loader_key = store::loader_key(&inst.loader);
     let mut profile = store::to_profile(&store::get(&id).unwrap_or(inst.clone()));
+    let remember_loader_version = |version_id: &str| {
+        if !inst.loader_version.trim().is_empty() {
+            return;
+        }
+        if let Some(lv) =
+            version_ord::extract_loader_version(&loader_key, &inst.mc_version, version_id)
+        {
+            let _ = store::update(&id, |i| i.loader_version = lv);
+        }
+    };
     if !profile.installed {
-        if let Some(v) = store::detect_installed_version(&inst.mc_version, &loader_key) {
+        if let Some(v) = store::detect_installed_version(
+            &inst.mc_version,
+            &loader_key,
+            &inst.loader_version,
+        ) {
             log::info!("launch: найдена готовая версия {v}, установка не нужна");
+            remember_loader_version(&v);
             instance_meta::save_instance_meta(&id, &loader_key, &v)?;
             store::mark_installed(&id, &v)?;
             profile = store::to_profile(&store::get(&id).ok_or_else(|| err("Instance lost"))?);
@@ -178,6 +195,7 @@ async fn launch_instance(args: &[Value], app: AppHandle) -> Result<Value> {
                 }
             })?;
         let meta = instance_meta::load_instance_meta(&id)?;
+        remember_loader_version(&meta.version_id);
         store::mark_installed(&id, &meta.version_id)?;
     }
 
@@ -186,7 +204,21 @@ async fn launch_instance(args: &[Value], app: AppHandle) -> Result<Value> {
         .get("username")
         .and_then(|v| v.as_str())
         .filter(|s| !s.trim().is_empty())
-        .map(|s| s.to_string());
+        .map(|s| s.trim().to_string());
+    // Держим активный аккаунт ядра в согласии с ником из интерфейса:
+    // если в UI выбран другой ник — сохраняем офлайн-аккаунт с этим именем.
+    if let Some(name) = username.as_ref() {
+        let cur = auth::get_account().ok().flatten();
+        let need_offline = match cur.as_ref() {
+            None => true,
+            Some(acc) => acc.username != *name,
+        };
+        if need_offline {
+            if let Err(e) = auth::login_offline(name.clone()) {
+                log::warn!("launch: не удалось выбрать офлайн-аккаунт {name}: {e}");
+            }
+        }
+    }
     let pid = launcher::launch(&profile, app.clone(), username).await?;
 
     // Учёт игрового времени: пишем в наш stats.json по завершении процесса.
@@ -289,6 +321,21 @@ async fn pick_file(app: &AppHandle, title: &str) -> Option<std::path::PathBuf> {
     app.dialog()
         .file()
         .set_title(title)
+        .pick_file(move |p| {
+            let _ = tx.send(p);
+        });
+    rx.await
+        .ok()
+        .flatten()
+        .map(|p| std::path::PathBuf::from(p.to_string()))
+}
+
+async fn pick_exe(app: &AppHandle, title: &str) -> Option<std::path::PathBuf> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title(title)
+        .add_filter("Applications", &["exe"])
         .pick_file(move |p| {
             let _ = tx.send(p);
         });
@@ -1079,24 +1126,56 @@ pub async fn api(method: String, args: Vec<Value>, app: AppHandle) -> Result<Val
             Err(e) => Ok(json!({ "ok": false, "error": e.to_string() })),
         },
         "ms:poll" => {
+            // Сюда передаётся device_code; отвечаем в формате Electron-версии.
             let token = sarg(&args, 0);
-            // В Electron сюда передавался device_code — совместимо.
-            let session = crate::models::DeviceCodeSession {
-                user_code: String::new(),
-                verification_uri: String::new(),
-                verification_uri_complete: None,
-                message: String::new(),
-                device_code: token,
-                interval: 5,
-                expires_in: 900,
-            };
-            match auth::poll_device_login(&session).await {
-                Ok(Some(acc)) => Ok(json!({ "status": "ok", "account": acc })),
-                Ok(None) => Ok(json!({ "status": "pending" })),
+            match auth::poll_device_code(&token).await {
+                Ok(auth::DevicePoll::Pending) => Ok(json!({ "status": "pending" })),
+                Ok(auth::DevicePoll::SlowDown) => {
+                    Ok(json!({ "status": "pending", "slowDown": true }))
+                }
+                Ok(auth::DevicePoll::Denied) => Ok(json!({ "status": "denied" })),
+                Ok(auth::DevicePoll::Expired) => Ok(json!({ "status": "expired" })),
+                Ok(auth::DevicePoll::Done {
+                    access_token,
+                    refresh_token,
+                }) => Ok(json!({
+                    "status": "done",
+                    "access_token": access_token,
+                    "refresh_token": refresh_token,
+                })),
                 Err(e) => Ok(json!({ "status": "error", "error": e.to_string() })),
             }
         }
-        "ms:auth" => Ok(json!({ "ok": false, "error": "not needed" })),
+        "ms:auth" => {
+            // Сюда приходит результат ms:poll с токенами Microsoft.
+            let data = arg(&args, 0);
+            let access = data
+                .get("access_token")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let refresh = data
+                .get("refresh_token")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string());
+            if access.is_empty() {
+                return Ok(json!({ "ok": false, "error": "missing access token" }));
+            }
+            match auth::complete_ms_token(access, refresh).await {
+                Ok(acc) => {
+                    let payload = json!({
+                        "mode": "msa",
+                        "username": acc.username,
+                        "uuid": acc.uuid,
+                        "accessToken": acc.access_token,
+                        "skinB64": "",
+                    });
+                    let _ = app.emit("account:changed", payload.clone());
+                    Ok(json!({ "ok": true, "account": payload }))
+                }
+                Err(e) => Ok(json!({ "ok": false, "error": e.to_string() })),
+            }
+        }
         "ms:logout" => {
             let _ = auth::logout();
             let _ = app.emit("account:changed", Value::Null);
@@ -1206,19 +1285,49 @@ pub async fn api(method: String, args: Vec<Value>, app: AppHandle) -> Result<Val
             Ok(json!({ "ok": true, "done": done, "errors": errors }))
         }
 
+        // ===== Данные Electron-версии =====
+        "legacy:state" => Ok(legacy::state()),
+
+        // ===== Линк: другие лаунчеры =====
+        "link:pick" => Ok(match pick_exe(&app, "Choose a launcher (.exe)").await {
+            Some(p) => json!(p.to_string_lossy()),
+            None => Value::Null,
+        }),
+        "link:icon" => {
+            let exe = sarg(&args, 0);
+            if exe.is_empty() {
+                return Ok(Value::Null);
+            }
+            Ok(
+                match tokio::task::spawn_blocking(move || link::extract_icon(&exe)).await {
+                    Ok(Some(url)) => json!(url),
+                    _ => Value::Null,
+                },
+            )
+        }
+        "link:launch" => {
+            let exe = sarg(&args, 0);
+            Ok(match link::launch_detached(&exe) {
+                Ok(()) => json!({ "ok": true }),
+                Err(e) => json!({ "ok": false, "error": e }),
+            })
+        }
+        "link:tabLaunch" => Ok(link::tab_launch(&sarg(&args, 0), &app)),
+        "link:tabSwitch" | "link:tabDetach" => Ok(json!({ "ok": true })),
+        "link:tabClose" => {
+            link::tab_close(&sarg(&args, 0), Some(&app));
+            Ok(json!({ "ok": true }))
+        }
+        "link:tabList" => Ok(link::tab_list()),
+        "link:stats" => Ok(link::stats()),
+        "link:statsReset" => Ok(link::stats_reset()),
+
         // ===== Ещё не перенесённые разделы (не ломаем интерфейс) =====
         "autoUpdate:check"
         | "autoUpdate:download"
         | "autoUpdate:install"
         | "autoUpdate:skip"
         | "autoUpdate:clearSkip"
-        | "link:pick"
-        | "link:icon"
-        | "link:launch"
-        | "link:tabLaunch"
-        | "link:tabSwitch"
-        | "link:tabClose"
-        | "link:tabDetach"
         | "lans:hostInfo"
         | "lans:join"
         | "lans:leave"
@@ -1228,9 +1337,6 @@ pub async fn api(method: String, args: Vec<Value>, app: AppHandle) -> Result<Val
         | "sync:disable"
         | "sync:pull"
         | "sync:announce" => Ok(Value::Null),
-
-        "link:tabList" => Ok(json!({ "list": [] })),
-        "link:stats" | "link:statsReset" => Ok(json!({})),
 
         other => {
             log::warn!("api: неизвестный метод {other}");

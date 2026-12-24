@@ -324,35 +324,57 @@ pub fn find_by_dir(dir: &Path) -> Option<Instance> {
 /// Ищет уже установленную версию клиента в общем каталоге .minecraft/versions.
 /// Нужно, чтобы подхватывать установки, сделанные Electron-версией лаунчера,
 /// и не качать клиент заново.
-pub fn detect_installed_version(mc: &str, loader_key_value: &str) -> Option<String> {
+///
+/// 1) Сначала пробуем точный id по выбранной версии загрузчика (loader_version).
+/// 2) Для не-vanilla — ищем подходящую версию загрузчика (с учётом inheritsFrom
+///    и числового сравнения версий).
+/// 3) Для vanilla — просто <mc>/<mc>.json.
+pub fn detect_installed_version(
+    mc: &str,
+    loader_key_value: &str,
+    loader_version: &str,
+) -> Option<String> {
     let dir = paths::versions_dir();
-    let entries = std::fs::read_dir(&dir).ok()?;
-    let mut found: Vec<String> = Vec::new();
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if !entry.path().join(format!("{name}.json")).exists() {
-            continue;
+    let mc_low = mc.to_lowercase();
+    let lv = loader_version.trim();
+
+    let inherits_matches = |id: &str| -> bool {
+        let json = dir.join(id).join(format!("{id}.json"));
+        let text = std::fs::read_to_string(&json).ok();
+        let parsed = text.and_then(|s| serde_json::from_str::<Value>(&s).ok());
+        match parsed
+            .as_ref()
+            .and_then(|v| v.get("inheritsFrom"))
+            .and_then(|x| x.as_str())
+        {
+            Some(inh) => inh.eq_ignore_ascii_case(mc),
+            None => crate::services::version_ord::neoforge_version_matches_prefix(lv, &mc_low),
         }
-        let low = name.to_lowercase();
-        let mc_low = mc.to_lowercase();
-        let matches = match loader_key_value {
-            "vanilla" => low == mc_low,
-            "fabric" => low.starts_with("fabric-loader-") && low.ends_with(&format!("-{mc_low}")),
-            "quilt" => low.starts_with("quilt-loader-") && low.ends_with(&format!("-{mc_low}")),
-            "forge" => low.starts_with(&format!("{mc_low}-forge-")),
-            "neoforge" => {
-                (low.starts_with(&format!("{mc_low}-neoforge-"))
-                    || (low.ends_with(&format!("-{mc_low}"))
-                        && !low.starts_with("fabric-loader-")
-                        && !low.starts_with("quilt-loader-")))
-                    && low.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false)
-            }
-            _ => false,
+    };
+
+    if !lv.is_empty() && loader_key_value != "vanilla" {
+        let exact = match loader_key_value {
+            "fabric" => Some(format!("fabric-loader-{lv}-{mc}")),
+            "quilt" => Some(format!("quilt-loader-{lv}-{mc}")),
+            "forge" => Some(format!("{mc}-forge-{lv}")),
+            "neoforge" => Some(format!("neoforge-{lv}")),
+            _ => None,
         };
-        if matches {
-            found.push(name);
+        if let Some(id) = exact {
+            let json = dir.join(&id).join(format!("{id}.json"));
+            if json.exists() && (loader_key_value != "neoforge" || inherits_matches(&id)) {
+                return Some(id);
+            }
         }
     }
-    found.sort();
-    found.pop()
+
+    if loader_key_value != "vanilla" {
+        return crate::services::mojang::find_loader_version_id(mc, loader_key_value).ok();
+    }
+
+    let json = dir.join(mc).join(format!("{mc}.json"));
+    if json.exists() {
+        return Some(mc.to_string());
+    }
+    None
 }

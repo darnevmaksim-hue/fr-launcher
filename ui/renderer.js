@@ -720,6 +720,12 @@ async function loadAccount() {
       account.mode = 'msa';
       account.skinB64 = ms.skinB64 || '';
       localStorage.setItem(ACCT_KEY, JSON.stringify(account));
+    } else if (ms && ms.mode === 'offline' && ms.username && !account.username) {
+      // Офлайн-аккаунт, перенесённый из Electron-версии (или выбранный в ядре).
+      account.username = ms.username;
+      account.mode = 'offline';
+      account.uuid = ms.uuid || '';
+      localStorage.setItem(ACCT_KEY, JSON.stringify(account));
     }
   } catch (e) {}
   renderAccount();
@@ -2533,6 +2539,16 @@ if (custResetBtn) custResetBtn.addEventListener('click', () => {
   const emb = await window.API.linkTabList();
   launcherTabs = (emb && emb.list) || [];
   try { linkStats = await window.API.linkStats(); } catch (e) { linkStats = {}; }
+  if (localStorage.getItem(LINKS_KEY) == null) {
+    // Первый запуск после Electron-версии: подхватываем сохранённые лаунчеры.
+    try {
+      const legacy = await window.API.legacyState();
+      if (legacy && Array.isArray(legacy.links)) {
+        launchers = legacy.links;
+        saveLaunchers();
+      }
+    } catch (e) {}
+  }
   renderLaunchers();
   if (state.settings.startPage !== 'home') gotoPage(state.settings.startPage);
 })();

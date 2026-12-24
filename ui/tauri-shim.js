@@ -119,6 +119,7 @@
     onEmbedsChanged: function (cb) {
       return on('embed:changed', cb);
     },
+    legacyState: call('legacy:state'),
 
     // LAN
     lanHostInfo: call('lans:hostInfo'),

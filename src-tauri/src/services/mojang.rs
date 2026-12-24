@@ -4,6 +4,7 @@ use crate::services::download::{
     ProgressCtx,
 };
 use crate::services::paths::{assets_dir, libraries_dir, versions_dir};
+use crate::services::version_ord;
 use serde::Deserialize;
 use std::path::PathBuf;
 
@@ -364,33 +365,81 @@ pub fn ensure_assets(chain: &[serde_json::Value]) -> Result<()> {
     Ok(())
 }
 
+fn json_inherits_from(path: &std::path::Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    value
+        .get("inheritsFrom")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_lowercase())
+}
+
+/// Ищет установленную версию загрузчика для конкретной версии Minecraft.
+/// Учитывает inheritsFrom из json (NeoForge/Forge не содержат MC-версию в имени
+/// каталога, например neoforge-21.11.48 -> inheritsFrom 1.21.11) и выбирает
+/// старшую версию загрузчика по числовым компонентам, а не по длине строки.
 pub fn find_loader_version_id(mc_version: &str, loader: &str) -> Result<String> {
     let versions = versions_dir();
     if !versions.exists() {
         return Err(err("No versions directory"));
     }
-    let mut candidates = Vec::new();
+    let mc_low = mc_version.to_lowercase();
+    let mut candidates: Vec<(String, (u8, Vec<u64>, String))> = Vec::new();
     for entry in std::fs::read_dir(&versions)? {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().to_string();
-        match loader {
-            "fabric" if name.starts_with("fabric-loader-") && name.ends_with(mc_version) => {
-                candidates.push(name);
+        let json_path = entry.path().join(format!("{name}.json"));
+        if !json_path.exists() {
+            continue;
+        }
+        let low = name.to_lowercase();
+        let inherits_ok = json_inherits_from(&json_path).as_deref() == Some(mc_low.as_str());
+        let loader_ver: Option<String> = match loader {
+            "fabric" | "quilt" => {
+                let pref = if loader == "fabric" {
+                    "fabric-loader-"
+                } else {
+                    "quilt-loader-"
+                };
+                let suf = format!("-{mc_low}");
+                if low.starts_with(pref) && low.ends_with(&suf) {
+                    low.strip_prefix(pref)
+                        .and_then(|s| s.strip_suffix(&suf))
+                        .map(|s| s.to_string())
+                } else {
+                    None
+                }
             }
-            "quilt" if name.starts_with("quilt-loader-") && name.ends_with(mc_version) => {
-                candidates.push(name);
+            "forge" => {
+                let pref = format!("{mc_low}-forge-");
+                if let Some(v) = low.strip_prefix(&pref) {
+                    Some(v.to_string())
+                } else if inherits_ok && low.contains("forge") && !low.starts_with("neoforge") {
+                    version_ord::extract_loader_version("forge", &mc_low, &low)
+                } else {
+                    None
+                }
             }
-            "forge" if name.contains("forge") && name.contains(mc_version) => {
-                candidates.push(name);
+            "neoforge" => {
+                if let Some(v) = low.strip_prefix("neoforge-") {
+                    if inherits_ok || version_ord::neoforge_version_matches_prefix(v, &mc_low) {
+                        Some(v.to_string())
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
             }
-            "neoforge" if name.contains("neoforge") => {
-                candidates.push(name);
-            }
-            _ => {}
+            _ => None,
+        };
+        if let Some(lv) = loader_ver {
+            candidates.push((name, version_ord::version_sort_key(&lv)));
         }
     }
     candidates
         .into_iter()
-        .max_by_key(|s| s.len())
+        .max_by(|a, b| a.1.cmp(&b.1))
+        .map(|(name, _)| name)
         .ok_or_else(|| err(format!("No {} version found for {}", loader, mc_version)))
 }

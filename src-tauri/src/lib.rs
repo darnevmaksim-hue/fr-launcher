@@ -26,6 +26,8 @@ fn apply_window_icon(app: &tauri::App) {
 pub fn run() {
     let _ = std::fs::create_dir_all(services::paths::logs_dir());
     let _ = services::paths::ensure_launcher_dirs();
+    // Один раз переносим данные пользователя из Electron-версии лаунчера.
+    services::legacy::run();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -143,6 +145,11 @@ pub fn run() {
             log_file,
             open_log_folder,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, event| {
+            if let tauri::RunEvent::Exit = event {
+                services::link::finalize_all();
+            }
+        });
 }
