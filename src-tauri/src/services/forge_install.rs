@@ -2,6 +2,7 @@ use crate::error::{err, Result};
 use crate::services::download::{download_to, DownloadOpts, ProgressCtx};
 use crate::services::paths::{cache_dir, game_root, versions_dir};
 use crate::services::version_ord::{neoforge_prefix, version_sort_key};
+use crate::services::win::HideConsole;
 use std::process::{Command, Stdio};
 
 pub async fn get_recommended_forge_version(mc_version: &str) -> Result<String> {
@@ -78,6 +79,7 @@ pub async fn install_forge(
     );
     let install_root = game_root();
     let status = Command::new(java_path)
+        .hide_console()
         .arg("-jar")
         .arg(&installer_jar)
         .arg("--installClient")
@@ -187,6 +189,7 @@ pub async fn install_neoforge(
     );
     let install_root = game_root();
     let status = Command::new(java_path)
+        .hide_console()
         .arg("-jar")
         .arg(&installer_jar)
         .arg("--installClient")

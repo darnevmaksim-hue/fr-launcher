@@ -1,4 +1,5 @@
 use crate::models::JavaInstallation;
+use crate::services::win::HideConsole;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -139,7 +140,7 @@ fn candidate_paths() -> Vec<PathBuf> {
     // Системный поиск
     #[cfg(windows)]
     {
-        if let Ok(output) = Command::new("where").arg("java").output() {
+        if let Ok(output) = Command::new("where").hide_console().arg("java").output() {
             if output.status.success() {
                 for line in String::from_utf8_lossy(&output.stdout).lines() {
                     let line = line.trim();
@@ -152,7 +153,7 @@ fn candidate_paths() -> Vec<PathBuf> {
     }
     #[cfg(not(windows))]
     {
-        if let Ok(output) = Command::new("which").arg("java").output() {
+        if let Ok(output) = Command::new("which").hide_console().arg("java").output() {
             if output.status.success() {
                 let s = String::from_utf8_lossy(&output.stdout).trim().to_string();
                 if !s.is_empty() {
@@ -188,7 +189,7 @@ fn probe_java(path: &Path) -> Option<JavaInstallation> {
     if !path.exists() {
         return None;
     }
-    let output = Command::new(path).arg("-version").output().ok()?;
+    let output = Command::new(path).hide_console().arg("-version").output().ok()?;
     let stderr = String::from_utf8_lossy(&output.stderr);
     let stdout = String::from_utf8_lossy(&output.stdout);
     let text = if stderr.trim().is_empty() { stdout } else { stderr };

@@ -1,5 +1,6 @@
 use crate::error::{err, Result};
 use crate::models::{GameLogEntry, Profile};
+use crate::services::win::HideConsole;
 use crate::services::{
     auth, authlib_injector, instance_meta, java, paths, version_resolve, versions,
 };
@@ -42,6 +43,7 @@ fn kill_pid(pid: u32) -> Result<()> {
     #[cfg(windows)]
     {
         Command::new("taskkill")
+            .hide_console()
             .args(["/PID", &pid.to_string(), "/T", "/F"])
             .status()
             .map_err(|e| err(format!("Failed to kill game: {e}")))?;
@@ -176,6 +178,8 @@ pub async fn launch(profile: &Profile, app: AppHandle, username: Option<String>)
         .collect();
 
     let mut cmd = Command::new(&java_path);
+    // Без этого Windows открывает лишнее окно консоли рядом с окном игры.
+    cmd.hide_console();
     if let Some(acc) = &account {
         if acc.auth_type == "elyby" {
             let injector = authlib_injector::ensure_jar_or_err().await?;

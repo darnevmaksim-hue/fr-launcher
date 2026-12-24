@@ -27,3 +27,4 @@ pub mod store;
 pub mod version_ord;
 pub mod version_resolve;
 pub mod versions;
+pub mod win;
