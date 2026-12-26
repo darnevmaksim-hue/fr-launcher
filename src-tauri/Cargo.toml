@@ -32,6 +32,7 @@ chrono = { version = "0.4", features = ["serde"] }
 thiserror = "2"
 zip = "2"
 semver = "1"
+winreg = "0.56"
 sha1_smol = "1"
 hex = "0.4"
 md5 = "0.7"

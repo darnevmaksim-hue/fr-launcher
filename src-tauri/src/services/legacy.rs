@@ -28,6 +28,7 @@ fn migrated_marker() -> PathBuf {
 
 /// Выполняет миграцию, если она ещё не делалась и старые данные существуют.
 pub fn run() {
+    cleanup_old_install();
     let marker = migrated_marker();
     if marker.exists() {
         return;
@@ -60,6 +61,53 @@ pub fn run() {
 
     let _ = std::fs::write(&marker, chrono::Utc::now().to_rfc3339());
     log::info!("legacy: миграция данных из Electron-версии завершена");
+}
+
+/// Удаляет старую установку Electron-лаунчера (FR-Launcher 0.1.x) через её
+/// собственный uninstaller. Вызывается один раз при старте новой версии,
+/// когда старый процесс уже завершён. Данные `.fr-launcher` и `.minecraft` не трогаем.
+fn cleanup_old_install() {
+    #[cfg(windows)]
+    {
+        use crate::services::win::HideConsole;
+        use std::process::Command;
+        let marker = paths::data_root().join(".legacy-uninstalled");
+        if marker.exists() {
+            return;
+        }
+        let Some(uninstaller) = find_old_uninstaller() else {
+            return;
+        };
+        log::info!("legacy: удаляю старую установку {}", uninstaller.display());
+        let mut cmd = Command::new(&uninstaller);
+        cmd.hide_console();
+        cmd.arg("/S").arg("/allusers");
+        let _ = cmd.status();
+        let _ = std::fs::write(&marker, chrono::Utc::now().to_rfc3339());
+    }
+}
+
+#[cfg(windows)]
+fn find_old_uninstaller() -> Option<PathBuf> {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let root = hkcu.open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Uninstall").ok()?;
+    for name in root.enum_keys().flatten() {
+        let Ok(sk) = root.open_subkey(&name) else { continue };
+        let Ok(display) = sk.get_value::<String, _>("DisplayName") else { continue };
+        let Ok(ver) = sk.get_value::<String, _>("DisplayVersion") else { continue };
+        if !display.to_lowercase().starts_with("fr-launcher") || !ver.starts_with("0.") {
+            continue;
+        }
+        let Ok(cmd) = sk.get_value::<String, _>("UninstallString") else { continue };
+        let path = cmd.trim().trim_matches('"');
+        if path.to_lowercase().contains("uninstall fr-launcher.exe") {
+            return Some(PathBuf::from(path));
+        }
+    }
+    None
 }
 
 /// Состояние, которое фронтенд запрашивает при инициализации (например, ссылки Линка).
