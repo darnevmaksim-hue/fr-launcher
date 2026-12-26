@@ -2,7 +2,7 @@ use crate::error::{err, Result};
 use crate::models::{GameLogEntry, Profile};
 use crate::services::win::HideConsole;
 use crate::services::{
-    auth, authlib_injector, instance_meta, java, paths, version_resolve, versions,
+    auth, authlib_injector, crash_report, instance_meta, java, paths, version_resolve, versions,
 };
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
@@ -233,6 +233,8 @@ pub async fn launch(profile: &Profile, app: AppHandle, username: Option<String>)
         paths::assets_dir().display()
     );
 
+    let started_at = std::time::SystemTime::now();
+    let game_for_crash = game.clone();
     let mut child = cmd
         .spawn()
         .map_err(|e| err(format!("Failed to launch: {e}")))?;
@@ -268,15 +270,19 @@ pub async fn launch(profile: &Profile, app: AppHandle, username: Option<String>)
         GAME_SESSION.lock().unwrap().take();
         let code = status.as_ref().ok().and_then(|s| s.code()).unwrap_or(-1);
         log::info!("fr-launch: процесс завершился, код {code}");
-        // Если процесс упал, показываем последнюю строку вывода игры как причину.
+        // Если процесс упал, разбираем crash-report и показываем окно с отчётом.
         if code != 0 {
             let last = LAST_GAME_LINE.lock().unwrap().clone();
-            let msg = if let Some(l) = last {
+            let msg = if let Some(l) = last.clone() {
                 format!("Game crashed (code {code}): {l}")
             } else {
                 format!("Game crashed (code {code})")
             };
             let _ = emit_game_log(&app_exit, msg, "error");
+            let report = crash_report::analyze(&game_for_crash, started_at, code, last);
+            crash_report::set_last(report.clone());
+            let _ = app_exit.emit("game:crash", serde_json::json!(report));
+            crash_report::show_window(&app_exit);
         } else {
             let _ = emit_game_log(
                 &app_exit,

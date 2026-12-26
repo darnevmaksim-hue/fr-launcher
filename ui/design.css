@@ -237,6 +237,24 @@ body[data-nav="right"] .bar-name{ display:block; }
 .sb-ico svg{ width:20px; height:20px; display:block; }
 .sb-item.active .sb-ico{ color:#fff; }
 
+.sb-quick{
+  margin-top:14px; padding:10px 10px 11px; border-radius:11px;
+  background:#ffffff08; border:1px solid #ffffff14;
+  display:flex; flex-direction:column; gap:7px;
+}
+.sb-quick-head{ font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:#a9a5c4; }
+.sb-quick-field{ display:flex; flex-direction:column; gap:3px; font-size:11px; color:#a9a5c4; }
+.sb-quick-field input{
+  width:100%; padding:6px 8px; border-radius:7px; border:1px solid #ffffff1f;
+  background:#0f0e1c; color:#ecebf6; font:inherit; font-size:12px; outline:none;
+}
+.sb-quick-field input:focus{ border-color:#7c43f9; }
+.sb-quick-all{
+  border:0; background:transparent; color:#b9a3ff; cursor:pointer;
+  text-align:left; padding:2px 0; font:inherit; font-size:11.5px; font-weight:600;
+}
+.sb-quick-all:hover{ color:#d8caff; }
+
 .sb-foot{ margin-top:auto; padding:0 2px; }
 .sb-sep{ display:none; height:0; }
 .sb-foot-row{ display:flex; align-items:center; gap:12px; }

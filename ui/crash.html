@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>FR-Launcher — Отчёт о вылете</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0; color: #e9e9f2; min-height: 100vh;
+      font: 13px/1.5 "Segoe UI", Inter, system-ui, sans-serif;
+      background: radial-gradient(120% 70% at 0 0, #2a1a3d 0, #161427 55%, #11101d 100%);
+    }
+    .wrap { padding: 18px 20px 22px; max-width: 900px; margin: 0 auto; }
+    .head { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #ffffff18; padding-bottom: 14px; }
+    .badge {
+      width: 40px; height: 40px; border-radius: 11px; flex: none;
+      display: grid; place-items: center; font-size: 22px; font-weight: 700;
+      background: linear-gradient(135deg, #ff5f6d, #c0396b); color: #fff;
+      box-shadow: 0 8px 24px -10px #ff5f6d;
+    }
+    h1 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+    .sub { color: #a4a2bd; font-size: 12px; }
+    h2 { margin: 18px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #9f9bb8; }
+    .box {
+      background: #ffffff0a; border: 1px solid #ffffff14; border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .cause { font: 12px/1.55 Consolas, "Cascadia Code", monospace; color: #ffb1b8; word-break: break-word; white-space: pre-wrap; }
+    .culprit { display: inline-block; margin-top: 8px; padding: 4px 9px; border-radius: 7px; background: #ff5f6d24; border: 1px solid #ff5f6d55; color: #ffc2c7; }
+    ul { margin: 0; padding-left: 20px; }
+    li { margin: 5px 0; }
+    pre {
+      margin: 0; padding: 10px 12px; border-radius: 9px; background: #00000055;
+      border: 1px solid #ffffff10; color: #c8c6dd; font: 11px/1.5 Consolas, monospace;
+      white-space: pre-wrap; word-break: break-word; max-height: 210px; overflow: auto;
+    }
+    .meta { color: #8d8aa6; font-size: 11px; margin-top: 8px; word-break: break-all; }
+    .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+    button {
+      border: 1px solid #ffffff22; border-radius: 9px; padding: 9px 15px;
+      font: inherit; font-weight: 600; cursor: pointer; color: #e9e9f2;
+      background: #ffffff12;
+    }
+    button:hover { background: #ffffff20; }
+    button.primary { background: linear-gradient(135deg, #7c43f9, #9a5cff); border-color: transparent; }
+    button.primary:hover { filter: brightness(1.1); }
+    .empty { color: #a4a2bd; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <div class="badge">!</div>
+      <div>
+        <h1 id="title">Анализ вылета</h1>
+        <div class="sub" id="sub">FR-Launcher • отчёт о причине падения игры</div>
+      </div>
+    </div>
+
+    <div id="content"><p class="empty">Загрузка отчёта…</p></div>
+
+    <div class="actions">
+      <button id="open-folder">Открыть папку логов</button>
+      <button id="close" class="primary">Закрыть</button>
+    </div>
+  </div>
+
+  <script>
+    const esc = (s) => String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    function render(r) {
+      const box = document.getElementById('content');
+      if (!r) {
+        document.getElementById('title').textContent = 'Отчёт о вылете';
+        box.innerHTML = '<p class="empty">Данных о вылете пока нет. Запусти игру и дождись отчёта.</p>';
+        return;
+      }
+      document.getElementById('title').textContent = r.title || 'Игра вылетела';
+      document.getElementById('sub').textContent = 'Код выхода: ' + (r.exitCode ?? '?') + ' • FR-Launcher';
+
+      let html = '<h2>Причина</h2><div class="box"><div class="cause">' + esc(r.cause) + '</div>';
+      if (r.culprit) html += '<div class="culprit">Виноватый мод: ' + esc(r.culprit) + '</div>';
+      html += '</div>';
+
+      if (r.advice && r.advice.length) {
+        html += '<h2>Что делать</h2><div class="box"><ul>' +
+          r.advice.map(a => '<li>' + esc(a) + '</li>').join('') + '</ul></div>';
+      }
+      if (r.details && r.details.length) {
+        html += '<h2>Ключевые строки из лога</h2><pre>' + esc(r.details.join('\n')) + '</pre>';
+      }
+      if (r.reportPath || r.logPath) {
+        html += '<div class="meta">' +
+          (r.reportPath ? 'Отчёт: ' + esc(r.reportPath) + '<br>' : '') +
+          (r.logPath ? 'Лог: ' + esc(r.logPath) : '') + '</div>';
+      }
+      box.innerHTML = html;
+    }
+
+    async function load() {
+      try {
+        const r = await window.__TAURI__.core.invoke('get_last_crash_report');
+        render(r);
+      } catch (e) {
+        render({ title: 'Ошибка чтения отчёта', cause: String(e) });
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      load();
+      window.__TAURI__.core.listen('crash-report-updated', (e) => render(e.payload)).catch(() => {});
+      document.getElementById('close').addEventListener('click', () => window.__TAURI__.window.getCurrentWindow().close());
+      document.getElementById('open-folder').addEventListener('click', () =>
+        window.__TAURI__.core.invoke('open_crash_report_folder').catch(() => {}));
+    });
+  </script>
+</body>
+</html>

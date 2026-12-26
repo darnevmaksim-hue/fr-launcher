@@ -6,8 +6,8 @@ use crate::models::{
     ModSearchResult, ModVersionInfo, ModrinthRelease, Profile,
 };
 use crate::services::{
-    auth, backgrounds, changelog, config, curseforge, download, export, installer, java, launcher,
-    mod_deps, modrinth, mods, paths, profiles, skin_avatar, update, versions,
+    auth, backgrounds, changelog, config, crash_report, curseforge, download, export, installer,
+    java, launcher, mod_deps, modrinth, mods, paths, profiles, skin_avatar, update, versions,
 };
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
@@ -184,6 +184,35 @@ pub fn install_launcher_update(installer_path: String) -> Result<()> {
     } else {
         update::install_update_exe(&path)
     }
+}
+
+#[tauri::command]
+pub fn get_last_crash_report() -> Option<crash_report::CrashReport> {
+    crash_report::last()
+}
+
+#[tauri::command]
+pub fn analyze_crash_report(profile_id: String) -> crash_report::CrashReport {
+    let dir = paths::game_dir(&profile_id);
+    // При ручном вызове берём отчёты за последние 24 часа.
+    let since = std::time::SystemTime::now() - std::time::Duration::from_secs(24 * 3600);
+    let report = crash_report::analyze(&dir, since, -1, None);
+    crash_report::set_last(report.clone());
+    report
+}
+
+#[tauri::command]
+pub fn open_crash_report_folder(app: AppHandle) -> Result<()> {
+    let report = crash_report::last();
+    let path = report
+        .as_ref()
+        .and_then(|r| r.report_path.as_ref())
+        .and_then(|p| std::path::Path::new(p).parent())
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| paths::logs_dir());
+    app.opener()
+        .open_path(path.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| err(format!("Failed to open folder: {e}")))
 }
 
 #[tauri::command]

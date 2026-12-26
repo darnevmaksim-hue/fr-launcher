@@ -3,6 +3,7 @@ pub mod authlib_injector;
 pub mod backgrounds;
 pub mod changelog;
 pub mod config;
+pub mod crash_report;
 pub mod curseforge;
 pub mod download;
 pub mod export;

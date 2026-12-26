@@ -352,6 +352,9 @@ function loadSettings() {
   if (!['keep', 'minimize', 'close'].includes(state.settings.launchBehavior)) state.settings.launchBehavior = 'keep';
   $('#set-java').value = state.settings.java || '';
   $('#set-ram').value = state.settings.ram || 4096;
+  const sbRam = $('#sb-ram'), sbJava = $('#sb-java');
+  if (sbRam) sbRam.value = state.settings.ram || 4096;
+  if (sbJava) sbJava.value = state.settings.java || '';
   $('#set-mc-dir').value = state.settings.mcDir || '';
   $('#set-start-page').value = state.settings.startPage;
   $('#set-launch-behavior').value = state.settings.launchBehavior;
@@ -365,9 +368,35 @@ function loadSettings() {
 }
 loadSettings();
 
+// Левая панель: быстрые настройки (RAM / Java) сразу сохраняются и синхронизируются
+(() => {
+  const sbRam = $('#sb-ram'), sbJava = $('#sb-java');
+  const syncQuick = () => {
+    if (sbRam) sbRam.value = state.settings.ram || 4096;
+    if (sbJava) sbJava.value = state.settings.java || '';
+  };
+  const onQuickChange = () => {
+    state.settings.ram = parseInt((sbRam && sbRam.value) || $('#set-ram').value, 10) || 4096;
+    state.settings.java = ((sbJava && sbJava.value) || $('#set-java').value || '').trim();
+    $('#set-ram').value = state.settings.ram;
+    $('#set-java').value = state.settings.java;
+    state.javaPath = state.settings.java;
+    persistSettings();
+    syncRamPresets();
+  };
+  if (sbRam) sbRam.addEventListener('change', onQuickChange);
+  if (sbJava) sbJava.addEventListener('change', onQuickChange);
+  const allBtn = $('#sb-all-settings');
+  if (allBtn) allBtn.addEventListener('click', () => gotoPage('settings'));
+  window.addEventListener('fr:settings-saved', syncQuick);
+})();
+
 $('#btn-save-settings').addEventListener('click', async () => {
   state.settings.java = $('#set-java').value.trim();
   state.settings.ram = parseInt($('#set-ram').value, 10) || 4096;
+  const sbRam = $('#sb-ram'), sbJava = $('#sb-java');
+  if (sbRam) sbRam.value = state.settings.ram;
+  if (sbJava) sbJava.value = state.settings.java;
   state.settings.mcDir = $('#set-mc-dir').value.trim();
   state.settings.startPage = ['home', 'link', 'mods'].includes($('#set-start-page').value) ? $('#set-start-page').value : 'home';
   state.settings.launchBehavior = ['keep', 'minimize', 'close'].includes($('#set-launch-behavior').value) ? $('#set-launch-behavior').value : 'keep';
@@ -2371,16 +2400,16 @@ setInterval(() => {
 
 // ===== Customization: nav position / theme / density / radius / glow =====
 const CUST_KEY = 'fr_cust';
-const CUST_DEFAULTS = { nav: 'left', theme: 'void', density: 'cozy', radius: 'soft', glow: 'on', style: 'void', v: 2 };
+const CUST_DEFAULTS = { nav: 'left', theme: 'void', density: 'cozy', radius: 'soft', glow: 'on', style: 'void', v: 3 };
 state.cust = { ...CUST_DEFAULTS };
 try {
   const savedCust = JSON.parse(localStorage.getItem(CUST_KEY) || '{}') || {};
   Object.assign(state.cust, savedCust);
-  // Миграция старых сохранений (v1) под редизайн: главная навигация — левый рейл.
-  // Остальные выбранное оформление пользователя сохраняем.
-  if (savedCust.v !== 2) {
+  // Миграция старых сохранений: возвращаем левую панель с настройками по умолчанию.
+  // Остальное выбранное оформление пользователя сохраняем.
+  if (savedCust.v !== 3) {
     state.cust.nav = 'left';
-    state.cust.v = 2;
+    state.cust.v = 3;
     if (!['void', 'ember', 'toxic', 'crimson', 'ice', 'mono'].includes(state.cust.theme)) state.cust.theme = 'void';
     if (!['cozy', 'compact', 'roomy'].includes(state.cust.density)) state.cust.density = 'cozy';
     if (!['soft', 'sharp', 'round'].includes(state.cust.radius)) state.cust.radius = 'soft';
