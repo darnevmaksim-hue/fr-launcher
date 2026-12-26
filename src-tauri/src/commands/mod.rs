@@ -168,12 +168,14 @@ pub async fn check_launcher_update() -> Result<Option<LauncherUpdateInfo>> {
 }
 
 #[tauri::command]
-pub async fn download_launcher_update(url: String) -> Result<bool> {
-    // Скачиваем во временную папку.
-    let dest = std::env::temp_dir().join("FR-Launcher-Update");
-    let is_zip = url.to_lowercase().ends_with(".zip");
+pub async fn download_launcher_update(url: String) -> Result<String> {
+    // Скачиваем во временную папку с расширением, чтобы установщик понял тип файла.
+    let ext = if url.to_lowercase().contains(".zip") { ".zip" } else { ".exe" };
+    let dir = std::env::temp_dir().join("fr-launcher-updates");
+    std::fs::create_dir_all(&dir)?;
+    let dest = dir.join(format!("FR-Launcher-Update{ext}"));
     update::download_update(&url, &dest).await?;
-    Ok(is_zip)
+    Ok(dest.to_string_lossy().to_string())
 }
 
 #[tauri::command]

@@ -8,8 +8,31 @@ use std::path::Path;
 use reqwest::Client;
 use zip::ZipArchive;
 
+pub const UPDATE_REPO_OWNER: &str = "darnevmaksim-hue";
+pub const UPDATE_REPO: &str = "ballisticys-site";
 const UPDATE_CHECK_URL: &str =
     "https://api.github.com/repos/darnevmaksim-hue/ballisticys-site/releases/latest";
+
+fn skip_file() -> std::path::PathBuf {
+    crate::services::paths::data_root().join("update-skip.txt")
+}
+
+pub fn skipped_version() -> Option<String> {
+    std::fs::read_to_string(skip_file())
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+pub fn set_skipped_version(version: Option<String>) {
+    let path = skip_file();
+    if let Some(v) = version {
+        let _ = std::fs::create_dir_all(path.parent().unwrap_or(std::path::Path::new(".")));
+        let _ = std::fs::write(path, v);
+    } else {
+        let _ = std::fs::remove_file(path);
+    }
+}
 
 #[derive(Debug, Deserialize)]
 struct GitHubRelease {
@@ -99,13 +122,22 @@ pub async fn download_update(
     Ok(name.to_lowercase().ends_with(".zip"))
 }
 
-/// Устанавливает портативный апдейт (zip): извлекает файлы поверх каталога приложения.
+/// Устанавливает портативный апдейт (zip): распаковывает во временную папку,
+/// затем отдельный процесс дожидается выхода текущего лаунчера, копирует файлы
+/// поверх каталога приложения и перезапускает его.
 pub fn install_update_zip(zip_path: &Path) -> crate::error::Result<()> {
     // Каталог приложения = каталог текущего exe.
-    let app_dir = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        .ok_or_else(|| crate::error::err("current exe not found".to_string()))?;
+    let current_exe = std::env::current_exe()
+        .map_err(|e| crate::error::err(format!("current exe not found: {e}")))?;
+    let app_dir = current_exe
+        .parent()
+        .ok_or_else(|| crate::error::err("current exe has no parent".to_string()))?
+        .to_path_buf();
+
+    let work = std::env::temp_dir().join(format!("fr-launcher-update-{}", std::process::id()));
+    let staged = work.join("files");
+    std::fs::create_dir_all(&staged)?;
+
     let file = std::fs::File::open(zip_path)?;
     let mut zip = ZipArchive::new(file)
         .map_err(|e| crate::error::err(format!("zip open error: {e}")))?;
@@ -116,12 +148,12 @@ pub fn install_update_zip(zip_path: &Path) -> crate::error::Result<()> {
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().trim_start_matches("\\\\").replace('\\', "/");
+        let name = entry.name().trim_start_matches("\\\\").trim_start_matches('/').replace('\\', "/");
         // Защита от path traversal.
-        if name.contains("..") || name.starts_with('/') {
+        if name.contains("..") || name.starts_with('/') || name.contains(':') {
             continue;
         }
-        let dest_path = app_dir.join(&name);
+        let dest_path = staged.join(&name);
         if let Some(parent) = dest_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -129,19 +161,56 @@ pub fn install_update_zip(zip_path: &Path) -> crate::error::Result<()> {
         entry.read_to_end(&mut buf)?;
         std::fs::write(&dest_path, buf)?;
     }
-    Ok(())
+
+    let ps1 = work.join("apply.ps1");
+    let pid = std::process::id();
+    let script = format!(
+        concat!(
+            "$src = '{}'; $dst = '{}'; $exe = '{}';\n",
+            "for ($i = 0; $i -lt 100; $i++) {{ Start-Sleep -Milliseconds 100; if (-not (Get-Process -Id {pid} -ErrorAction SilentlyContinue)) {{ break }} }}\n",
+            "Get-ChildItem -Path $src -Recurse -File | ForEach-Object {{\n",
+            "  $rel = $_.FullName.Substring($src.Length).TrimStart('\\');\n",
+            "  $target = Join-Path $dst $rel;\n",
+            "  $dir = Split-Path -Parent $target;\n",
+            "  if (-not (Test-Path $dir)) {{ New-Item -ItemType Directory -Path $dir -Force | Out-Null }}\n",
+            "  try {{ Copy-Item -LiteralPath $_.FullName -Destination $target -Force }} catch {{}}\n",
+            "}}\n",
+            "$launch = Join-Path $dst 'fr_launcher.exe';\n",
+            "if (-not (Test-Path $launch)) {{ $launch = $exe }}\n",
+            "Start-Process -FilePath $launch -WorkingDirectory $dst\n",
+        ),
+        staged.display(),
+        app_dir.display(),
+        current_exe.display(),
+        pid = pid,
+    );
+    std::fs::write(&ps1, script)?;
+
+    let mut cmd = std::process::Command::new("powershell");
+    hide_console(&mut cmd);
+    cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
+        .arg(&ps1);
+    cmd.spawn()
+        .map_err(|e| crate::error::err(format!("Failed to spawn updater: {e}")))?;
+    std::process::exit(0);
 }
 
-/// Устанавливает апдейт exe: запускает новый exe и завершает текущий процесс.
-pub fn install_update_exe(exe_path: &Path) -> crate::error::Result<()> {
+fn hide_console(cmd: &mut std::process::Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let mut cmd = std::process::Command::new(exe_path);
         cmd.creation_flags(CREATE_NO_WINDOW);
-        cmd.spawn()
-            .map_err(|e| crate::error::err(format!("Failed to spawn updater: {e}")))?;
     }
+    #[cfg(not(windows))]
+    let _ = cmd;
+}
+
+/// Устанавливает апдейт exe: запускает новый exe и завершает текущий процесс.
+pub fn install_update_exe(exe_path: &Path) -> crate::error::Result<()> {
+    let mut cmd = std::process::Command::new(exe_path);
+    hide_console(&mut cmd);
+    cmd.spawn()
+        .map_err(|e| crate::error::err(format!("Failed to spawn updater: {e}")))?;
     std::process::exit(0);
 }

@@ -7,7 +7,7 @@
 
 use crate::error::{err, Result};
 use crate::services::{
-    auth, installer, instance_meta, java, launcher, legacy, link, paths, store, version_ord,
+    auth, installer, instance_meta, java, launcher, legacy, link, paths, store, update, version_ord,
 };
 use serde_json::{json, Value};
 use std::path::Path;
@@ -1322,13 +1322,68 @@ pub async fn api(method: String, args: Vec<Value>, app: AppHandle) -> Result<Val
         "link:stats" => Ok(link::stats()),
         "link:statsReset" => Ok(link::stats_reset()),
 
+        // ===== Автообновление лаунчера (GitHub Releases) =====
+        "autoUpdate:check" => {
+            let current = env!("CARGO_PKG_VERSION");
+            match update::check_for_update(current).await {
+                Ok(Some(info)) => {
+                    if update::skipped_version().as_deref() == Some(info.version.as_str()) {
+                        return Ok(Value::Null);
+                    }
+                    let release_url = format!(
+                        "https://github.com/{}/{}/releases/tag/fr-launcher-{}",
+                        update::UPDATE_REPO_OWNER,
+                        update::UPDATE_REPO,
+                        info.version
+                    );
+                    Ok(json!({
+                        "version": info.version,
+                        "changelog": info.changelog,
+                        "downloadUrl": info.download_url,
+                        "releaseUrl": release_url,
+                        "portable": info.portable,
+                    }))
+                }
+                Ok(None) => Ok(Value::Null),
+                Err(e) => Err(e),
+            }
+        }
+        "autoUpdate:skip" => {
+            update::set_skipped_version(Some(sarg(&args, 0)));
+            Ok(json!({ "ok": true }))
+        }
+        "autoUpdate:clearSkip" => {
+            update::set_skipped_version(None);
+            Ok(json!({ "ok": true }))
+        }
+        "autoUpdate:download" => {
+            let url = sarg(&args, 0);
+            let ext = if url.to_lowercase().contains(".zip") { ".zip" } else { ".exe" };
+            let dir = std::env::temp_dir().join("fr-launcher-updates");
+            let dest = dir.join(format!("FR-Launcher-Update{ext}"));
+            if let Err(e) = std::fs::create_dir_all(&dir) {
+                return Ok(json!({ "ok": false, "error": e.to_string() }));
+            }
+            match update::download_update(&url, &dest).await {
+                Ok(_) => Ok(json!({ "ok": true, "path": dest.to_string_lossy() })),
+                Err(e) => Ok(json!({ "ok": false, "error": e.to_string() })),
+            }
+        }
+        "autoUpdate:install" => {
+            let path = std::path::PathBuf::from(sarg(&args, 0));
+            let res = if path.to_string_lossy().to_lowercase().ends_with(".zip") {
+                update::install_update_zip(&path)
+            } else {
+                update::install_update_exe(&path)
+            };
+            match res {
+                Ok(()) => Ok(json!({ "ok": true })),
+                Err(e) => Ok(json!({ "ok": false, "error": e.to_string() })),
+            }
+        }
+
         // ===== Ещё не перенесённые разделы (не ломаем интерфейс) =====
-        "autoUpdate:check"
-        | "autoUpdate:download"
-        | "autoUpdate:install"
-        | "autoUpdate:skip"
-        | "autoUpdate:clearSkip"
-        | "lans:hostInfo"
+        "lans:hostInfo"
         | "lans:join"
         | "lans:leave"
         | "lans:status"
