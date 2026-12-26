@@ -88,16 +88,17 @@ pub async fn check_for_update(
     if remote_ver.is_empty() || !version_gt(remote_ver, current_version) {
         return Ok(None);
     }
-    // Ищем asset: сначала zip (портативный), иначе exe (инсталлятор).
-    let zip_asset = release.assets.iter().find(|a| a.name.to_lowercase().ends_with(".zip"));
+    // Предпочитаем exe-инсталлятор: он совместим и с новой Rust/Tauri-сборкой,
+    // и со старым Electron-лаунчером (портативный zip без app.asar тот не примет).
     let exe_asset = release.assets.iter().find(|a| a.name.to_lowercase().ends_with(".exe"));
-    let asset = zip_asset.or(exe_asset);
+    let zip_asset = release.assets.iter().find(|a| a.name.to_lowercase().ends_with(".zip"));
+    let asset = exe_asset.or(zip_asset);
     if let Some(asset) = asset {
         return Ok(Some(UpdateInfo {
             version: remote_ver.to_string(),
             changelog: release.body.clone().unwrap_or_default(),
             download_url: asset.browser_download_url.clone(),
-            portable: zip_asset.is_some(),
+            portable: exe_asset.is_none() && zip_asset.is_some(),
         }));
     }
     Ok(None)
