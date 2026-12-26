@@ -281,7 +281,10 @@ pub async fn launch(profile: &Profile, app: AppHandle, username: Option<String>)
             let _ = emit_game_log(&app_exit, msg, "error");
             let report = crash_report::analyze(&game_for_crash, started_at, code, last);
             crash_report::set_last(report.clone());
-            let _ = app_exit.emit("game:crash", serde_json::json!(report));
+            let _ = app_exit.emit(
+                "game:crash",
+                serde_json::json!({ "code": code, "exitCode": code, "report": report }),
+            );
             crash_report::show_window(&app_exit);
         } else {
             let _ = emit_game_log(
